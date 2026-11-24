@@ -6,6 +6,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Bonfire.Common.Extend
   alias Bonfire.Common.URIs
   alias Bonfire.Federate.ActivityPub.Simulate
   alias Bonfire.Fasp.Helpers
@@ -16,7 +17,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
 
   defp provider_url(path \\ ""), do: URIs.base_url() <> "/fasp/provider" <> path
 
-  defp enable_provider, do: Process.put([:bonfire_fasp, :provider_enabled], true)
+  defp enable_provider, do: Helpers.provider!(true)
 
   defp json_conn, do: build_conn() |> put_req_header("content-type", "application/json")
 
@@ -51,10 +52,22 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
   end
 
   describe "provider disabled (the default)" do
-    test "is not enabled unless asked for" do
-      refute Provider.enabled?()
-      Process.put([:bonfire_fasp, :provider_enabled], true)
-      assert Provider.enabled?()
+    test "the provider module is disabled by default, and follows the extensions setting live" do
+      refute Extend.module_enabled?(Provider)
+      assert build_conn() |> get("/.well-known/host-meta.json") |> response(404)
+
+      Helpers.provider!(true)
+      assert Extend.module_enabled?(Provider)
+
+      assert %{"links" => [_]} =
+               build_conn() |> get("/.well-known/host-meta.json") |> json_response(200)
+
+      assert build_conn() |> get("/fasp/provider/provider_info") |> response(401)
+
+      Helpers.provider!(false)
+      refute Extend.module_enabled?(Provider)
+      assert build_conn() |> get("/.well-known/host-meta.json") |> response(404)
+      assert build_conn() |> get("/fasp/provider/provider_info") |> response(404)
     end
 
     test "every provider route answers 404" do
@@ -142,7 +155,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
 
       conn = signed(:get, "/provider_info", "", auth)
 
-      assert %{"capabilities" => [], "name" => _} = json_response(conn, 200)
+      assert %{"capabilities" => [%{"id" => "callback"}], "name" => _} = json_response(conn, 200)
       assert [_] = get_resp_header(conn, "content-digest")
       assert [_] = get_resp_header(conn, "signature-input")
       assert [_] = get_resp_header(conn, "signature")

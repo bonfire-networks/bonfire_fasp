@@ -12,6 +12,11 @@ defmodule Bonfire.Fasp.TestHost do
 
   get("/.well-known/host-meta.json", to: Fasp.Provider.HostMeta)
 
+  # the one capability route of the extension, as `Bonfire.Fasp.Provider` dispatches it
+  post("/fasp/provider/debug/v0/callback/logs",
+    to: Bonfire.Fasp.Provider.Web.DebugCallbackLogsPlug
+  )
+
   forward "/fasp/provider", to: Fasp.Provider.Router
 
   match _ do

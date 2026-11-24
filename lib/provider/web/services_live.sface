@@ -7,10 +7,10 @@
       </div>
     {#else}
       <div class="flex flex-col gap-1">
-        <h2 class="type-title">{l("Services we provide")}</h2>
+        <!-- <h2 class="type-title">{l("Services we provide")}</h2> -->
         <p class="text-sm text-muted max-w-prose">
           {l(
-            "This instance acts as a fediverse auxiliary service provider (FASP) for other instances. Choose which instances may register with it."
+            "This instance can act as a fediverse auxiliary service provider (FASP) for other instances. Choose whether it does, and which instances may register with it."
           )}
         </p>
       </div>
@@ -19,7 +19,11 @@
         <Bonfire.Fasp.Provider.Web.RegistrationModeLive mode={@registration_mode} />
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div
+        :if={@registration_mode != "disabled"}
+        data-role="fasp_registered_servers"
+        class="flex flex-col gap-2"
+      >
         <h3 class="text-sm font-medium text-base-content">{l("Instances registered with us")}</h3>
         <ul
           :if={@peers != []}
@@ -33,6 +37,28 @@
           {/for}
         </ul>
         <p :if={@peers == []} class="text-sm text-muted">{l("No instance has registered yet.")}</p>
+      </div>
+
+      <div
+        :if={@registration_mode != "disabled" and debug_callback_offered?()}
+        data-role="fasp_debug_log"
+        class="flex flex-col gap-2"
+      >
+        <h3 class="text-sm font-medium text-base-content">{l("Debug callback calls received")}</h3>
+        <ul
+          :if={@debug_calls != []}
+          class="flex flex-col divide-y divide-divider rounded-box border border-divider"
+        >
+          {#for entry <- @debug_calls}
+            <li data-role="fasp_debug_entry" class="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm">
+              <span class="text-muted">{DateTime.to_iso8601(entry.at)}</span>
+              <span class="break-all">{entry.peer}</span>
+              <span class="text-muted">{entry.ip}</span>
+              <code class="break-all">{body_text(entry.body)}</code>
+            </li>
+          {/for}
+        </ul>
+        <p :if={@debug_calls == []} class="text-sm text-muted">{l("No call received yet.")}</p>
       </div>
     {/if}
   </div>

@@ -9,6 +9,7 @@ defmodule Bonfire.Fasp.Client.Web.Messages do
   def error(:missing_base_url), do: l("That host does not offer a FASP.")
   def error(:invalid_host_meta), do: l("That host does not offer a FASP.")
   def error(:unknown_capability), do: l("That FASP does not offer this capability.")
+  def error(:capability_not_active), do: l("Turn this capability on at that FASP first.")
   def error(:invalid_response), do: l("That FASP sent an answer we could not use.")
   def error({:ssrf, _}), do: l("That address is not allowed.")
 

@@ -1,14 +1,12 @@
 defmodule Bonfire.Fasp.Provider.Web.ServicesLive do
   @moduledoc """
-  "Services we provide": who may register with this instance as their FASP, and which instances did. An admin page in the instance settings (`/fasp/services/provided`, behind `:admin_required`), only while `Bonfire.Fasp.Provider.enabled?/0`. The data is in `Bonfire.Fasp.Provider.Registrations`.
+  "Services we provide": the cards that turn the provider on or off and set who may register with this instance as their FASP, and while it is on, which instances did. An admin page in the instance settings (`/fasp/services/provided`, behind `:admin_required`), reachable while the `Bonfire.Fasp.Provider` module is disabled, so the cards can turn it on. The data is in `Bonfire.Fasp.Provider.Registrations`.
   """
   use Bonfire.UI.Common.Web, :surface_live_view
 
   on_mount(
     {LivePlugs, [Bonfire.UI.Me.LivePlugs.LoadCurrentUser, Bonfire.UI.Me.LivePlugs.AdminRequired]}
   )
-
-  alias Bonfire.Fasp.Provider.Registrations
 
   def mount(_params, _session, socket) do
     socket =
@@ -24,19 +22,13 @@ defmodule Bonfire.Fasp.Provider.Web.ServicesLive do
         scope: :instance
       )
 
-    case Registrations.list(current_user: current_user(socket)) do
-      {:ok, peers} ->
-        {:ok,
-         assign(socket,
-           authorized: true,
-           peers: peers,
-           registration_mode: to_string(Registrations.registration_mode())
-         )}
-
-      _ ->
-        {:ok, assign(socket, authorized: false, peers: [], registration_mode: nil)}
-    end
+    {:ok, Bonfire.Fasp.Provider.Registrations.LiveHandler.load(socket)}
   end
+
+  def debug_callback_offered?, do: Bonfire.Fasp.DebugCallback.offered?()
+
+  def body_text(nil), do: "-"
+  def body_text(body), do: Jason.encode!(body)
 
   def state_label(:registered), do: l("Registered")
   def state_label(:revoked), do: l("Revoked")

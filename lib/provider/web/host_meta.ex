@@ -11,7 +11,7 @@ defmodule Bonfire.Fasp.Provider.Web.HostMeta do
 
   @impl true
   def call(conn, opts) do
-    if Bonfire.Fasp.Provider.enabled?() do
+    if Bonfire.Common.Extend.module_enabled?(Bonfire.Fasp.Provider) do
       Fasp.Provider.HostMeta.call(conn, Fasp.Provider.HostMeta.init(opts))
     else
       send_resp(conn, 404, "")

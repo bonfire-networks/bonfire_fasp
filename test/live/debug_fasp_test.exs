@@ -28,13 +28,25 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
 
     provider_mode!(runner, Map.fetch!(tags, :mode))
 
-    {:ok, url: url, client_base_url: Adapter.base_url(:client)}
+    {:ok, url: url, runner: runner, client_base_url: Adapter.base_url(:client)}
+  end
+
+  # how many calls the provider logged (`Log` of debug_fasp)
+  defp provider_log_count!(runner) do
+    assert {output, 0} =
+             System.cmd("bash", ["-c", "#{runner} 'puts Log.count'"], stderr_to_stdout: true)
+
+    output
+    |> String.split("\n", trim: true)
+    |> List.last()
+    |> String.trim()
+    |> String.to_integer()
   end
 
   # registration modes of fasp_base: automatic (open), manual, invite_only, closed
   defp provider_mode!(runner, mode) do
     ruby =
-      ~s|FaspBase::Server.destroy_all; FaspBase::User.destroy_all; FaspBase::Setting.find_or_initialize_by(name: "registration").update!(value: ENV.fetch("FASP_MODE"))|
+      ~s|Log.destroy_all; FaspBase::Server.destroy_all; FaspBase::User.destroy_all; FaspBase::Setting.find_or_initialize_by(name: "registration").update!(value: ENV.fetch("FASP_MODE"))|
 
     assert {_, 0} =
              System.cmd("bash", ["-c", "#{runner} '#{ruby}'"],
@@ -47,7 +59,8 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
 
   @tag mode: "automatic"
   test "open registration, provider_info, activating and deactivating callback, revoking", %{
-    url: url
+    url: url,
+    runner: runner
   } do
     assert {:ok, %Fasp.Peer{state: :registered, role: :client} = peer} =
              Client.add_provider(url, @opts)
@@ -71,6 +84,14 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
              Client.set_capability(peer.local_id, "callback", "0.1", true, @opts)
 
     assert [%{"id" => "callback"}] = peer!(peer).capabilities
+
+    # our signed `POST /debug/v0/callback/logs`: the provider stores a log entry. Its call back to us is not covered: debug_fasp makes it in an `after_commit` through an SSRF-filtered client (outside development) that refuses loopback, and the test env of Bonfire serves no HTTP port anyway. The failed call back makes the provider answer an unsigned 500 after it stored the entry, which is what the library reports
+    logs_before = provider_log_count!(runner)
+
+    assert {:error, {:unsigned_response, 500}} =
+             Bonfire.Fasp.Client.DebugCallback.trigger(peer.local_id, @opts)
+
+    assert provider_log_count!(runner) == logs_before + 1
 
     assert {:ok, %Fasp.Peer{capabilities: []}} =
              Client.set_capability(peer.local_id, "callback", "0.1", false, @opts)

@@ -2,7 +2,7 @@ defmodule Bonfire.Fasp.Adapter do
   @moduledoc """
   The `Fasp.Adapter` of Bonfire: peers live in `bonfire_fasp_peer` (`Bonfire.Fasp.Peer`), the instance data comes from Bonfire's config.
 
-  Set by `config :fasp_ex, adapter: Bonfire.Fasp.Adapter`. Who may register with us as their FASP is the instance setting `[:bonfire_fasp, :provider_registration]` (default `:allowlist` from the config): `:allowlist` accepts a server whose `baseUrl` host is in the instance-wide allow-list (the archipelago) and whose request carries an ActivityPub HTTP signature by an actor of that host (`Bonfire.Fasp.Provider.RegistrationSignature`), `:open` anyone (signed or not), `:closed` nobody. Anything else counts as `:closed`. Without a `baseUrl` (as for `host-meta.json`) `:allowlist` is `:closed`, which does not stop the base URL link from being advertised.
+  Set by `config :fasp_ex, adapter: Bonfire.Fasp.Adapter`. Who may register with us as their FASP is the instance setting `[:bonfire_fasp, :provider_registration]` (default `:closed` from the config, and only consulted while the provider is on): `:allowlist` accepts a server whose `baseUrl` host is in the instance-wide allow-list (the archipelago) and whose request carries an ActivityPub HTTP signature by an actor of that host (`Bonfire.Fasp.Provider.RegistrationSignature`), `:open` anyone (signed or not), `:closed` nobody. Anything else counts as `:closed`. Without a `baseUrl` (as for `host-meta.json`) `:allowlist` is `:closed`, which does not stop the base URL link from being advertised.
   """
   @behaviour Fasp.Adapter
 
@@ -11,6 +11,7 @@ defmodule Bonfire.Fasp.Adapter do
 
   alias Bonfire.Common.URIs
   alias Bonfire.Common.Utils
+  alias Bonfire.Fasp.DebugCallback
   alias Bonfire.Fasp.Peer
   alias Bonfire.Fasp.Provider.Registrations
   alias Bonfire.Fasp.Provider.RegistrationSignature
@@ -55,12 +56,17 @@ defmodule Bonfire.Fasp.Adapter do
       "name" =>
         Config.get([:ui, :theme, :instance_name], nil) || Bonfire.Application.name_and_flavour(),
       "privacyPolicy" => [%{"url" => base_url <> "/privacy", "language" => "en"}],
-      "capabilities" => []
+      "capabilities" => capabilities()
     }
     |> maybe_put(
       "contactEmail",
       Config.get([:ui, :theme, :instance_welcome, :invite_contact_email], nil)
     )
+  end
+
+  # the debug `callback` capability, while the config enables it
+  defp capabilities do
+    if DebugCallback.offered?(), do: [DebugCallback.capability()], else: []
   end
 
   @impl true

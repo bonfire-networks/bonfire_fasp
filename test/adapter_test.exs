@@ -109,15 +109,21 @@ defmodule Bonfire.Fasp.AdapterTest do
   end
 
   describe "provider_info/0" do
-    test "has the instance name, privacy policy and no capabilities yet" do
+    test "has the instance name, privacy policy and the debug callback capability (on in the test env)" do
       Process.put([:bonfire, :ui, :theme, :instance_name], "Fasp Test Instance")
 
       info = Adapter.provider_info()
 
       assert info["name"] == "Fasp Test Instance"
-      assert info["capabilities"] == []
+      assert info["capabilities"] == [%{"id" => "callback", "version" => "0.1"}]
       assert [%{"url" => url, "language" => "en"}] = info["privacyPolicy"]
       assert url == URIs.base_url() <> "/privacy"
+    end
+
+    test "offers no capability when the config key of the debug callback is off" do
+      Process.put([:bonfire_fasp, :debug_callback_enabled], false)
+
+      assert Adapter.provider_info()["capabilities"] == []
     end
 
     test "has the contact email only when the instance has one" do

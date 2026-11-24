@@ -10,5 +10,12 @@ config :fasp_ex,
   tesla_middleware: [Tesla.Middleware.Telemetry, Bonfire.Common.HTTP.SSRF]
 
 config :bonfire_fasp,
-  # who may register with us as their FASP, once the provider is enabled (an instance setting, so an admin can change it): `:allowlist` (servers in the instance-wide allow-list), `:open` (anyone) or `:closed` (nobody)
-  provider_registration: :allowlist
+  # who may register with us as their FASP, once the provider is enabled (an instance setting, so an admin can change it): `:closed` (nobody new), `:allowlist` (servers in the instance-wide allow-list) or `:open` (anyone)
+  provider_registration: :closed,
+  # offer the debug `callback` capability as a FASP (a dev and test aid, see `Bonfire.Fasp.DebugCallback`): off in production
+  debug_callback_enabled: config_env() != :prod,
+  # how many calls the debug callback log keeps per role, in memory
+  debug_callback_log_size: 100
+
+# the provider role (acting as a FASP for other instances) is off until an admin picks one of the other cards on "Services we provide" (or enables the module in the extensions settings); the client role is not affected. The page itself stays reachable for admins.
+config :bonfire_fasp, Bonfire.Fasp.Provider, modularity: :disabled

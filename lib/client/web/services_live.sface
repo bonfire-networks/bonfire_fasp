@@ -7,10 +7,10 @@
       </div>
     {#else}
       <div class="flex flex-col gap-1">
-        <h2 class="type-title">{l("Services we use")}</h2>
+        <!-- <h2 class="type-title">{l("Services we use")}</h2> -->
         <p class="text-sm text-muted max-w-prose">
           {l(
-            "Fediverse auxiliary service providers (FASPs) do work for this instance, such as storing media or scanning content. Add the ones you want this instance to use."
+            "Fediverse auxiliary service providers (FASPs) can provide services for this instance, such as storing media or scanning content. Add the ones you want this instance to use. Make sure you trust any provider you add, as your instance may share sensitive information with them."
           )}
         </p>
       </div>
@@ -38,6 +38,16 @@
                   phx-value-local_id={peer.local_id}
                 >
                   {l("Capabilities")}
+                </button>
+                <button
+                  :if={peer.state == :registered and callback_active?(peer)}
+                  data-role="fasp_test_callback"
+                  type="button"
+                  class="btn btn-sm btn-ghost"
+                  phx-click="Bonfire.Fasp.Client:test_callback"
+                  phx-value-local_id={peer.local_id}
+                >
+                  {l("Test callback")}
                 </button>
                 <button
                   :if={peer.state == :registered}
@@ -74,6 +84,41 @@
           </li>
         {/for}
       </ul>
+
+      <div
+        :if={@callbacks != [] or Enum.any?(@peers, &callback_active?/1)}
+        data-role="fasp_callback_log"
+        class="flex flex-col gap-2"
+      >
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-medium text-base-content">{l("Callbacks received")}</h3>
+          <button
+            type="button"
+            data-role="fasp_refresh_callbacks"
+            class="btn btn-xs btn-ghost ml-auto"
+            phx-click="Bonfire.Fasp.Client:refresh_callbacks"
+          >
+            {l("Refresh")}
+          </button>
+        </div>
+        <ul
+          :if={@callbacks != []}
+          class="flex flex-col divide-y divide-divider rounded-box border border-divider"
+        >
+          {#for entry <- @callbacks}
+            <li
+              data-role="fasp_callback_entry"
+              class="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm"
+            >
+              <span class="text-muted">{DateTime.to_iso8601(entry.at)}</span>
+              <span class="break-all">{entry.peer}</span>
+              <span class="text-muted">{entry.ip}</span>
+              <code class="break-all">{body_text(entry.body)}</code>
+            </li>
+          {/for}
+        </ul>
+        <p :if={@callbacks == []} class="text-sm text-muted">{l("No callback received yet.")}</p>
+      </div>
 
       <form
         data-role="fasp_add_form"

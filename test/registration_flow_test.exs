@@ -43,7 +43,9 @@ defmodule Bonfire.Fasp.RegistrationFlowTest do
     assert provider_remote_id == server.local_id
 
     # the stored keys sign and verify: provider_info is a signed call both ways
-    assert {:ok, %{"name" => name, "capabilities" => []}} = Fasp.Client.ProviderInfo.fetch(server)
+    assert {:ok, %{"name" => name, "capabilities" => [%{"id" => "callback"}]}} =
+             Fasp.Client.ProviderInfo.fetch(server)
+
     assert is_binary(name)
 
     # no capability is offered yet

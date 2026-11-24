@@ -37,6 +37,11 @@ defmodule Bonfire.Fasp.Client.Web.ServicesLive do
 
   def host(%{base_url: base_url}), do: URI.parse(base_url).host || base_url
 
+  def callback_active?(peer), do: Bonfire.Fasp.DebugCallback.active?(peer)
+
+  def body_text(nil), do: "-"
+  def body_text(body), do: Jason.encode!(body)
+
   def enabled?(peer, %{"id" => id, "version" => version}),
     do: %{"id" => id, "version" => version} in peer.capabilities
 end

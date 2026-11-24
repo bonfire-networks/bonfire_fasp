@@ -7,12 +7,9 @@ defmodule Bonfire.Fasp.RuntimeConfig do
   @doc """
   Sets runtime configuration for the extension (typically by reading ENV variables).
 
-    * `ENABLE_FASP_PROVIDER` - set to `true` to act as a FASP for other instances (off by default)
+  None so far: the provider role is switched on in the extensions settings (the `:modularity` of `Bonfire.Fasp.Provider`, off by default in config/bonfire_fasp.exs).
   """
   def config do
-    import Config
-
-    config :bonfire_fasp,
-      provider_enabled: System.get_env("ENABLE_FASP_PROVIDER") == "true"
+    :ok
   end
 end

@@ -10,16 +10,34 @@ defmodule Bonfire.Fasp.Client.LiveHandler do
   def load(socket) do
     case Bonfire.Fasp.Client.list_peers(opts(socket)) do
       {:ok, peers} ->
+        {:ok, callbacks} = Bonfire.Fasp.Client.DebugCallback.logs(opts(socket))
+
         assign(socket,
           authorized: true,
           peers: peers,
+          callbacks: callbacks,
           our_base_url: Bonfire.Fasp.Adapter.base_url(:client)
         )
 
       _ ->
-        assign(socket, authorized: false, peers: [], our_base_url: nil)
+        assign(socket, authorized: false, peers: [], callbacks: [], our_base_url: nil)
     end
   end
+
+  def handle_event("test_callback", %{"local_id" => local_id}, socket) do
+    case Bonfire.Fasp.Client.DebugCallback.trigger(local_id, opts(socket)) do
+      {:ok, _body} ->
+        {:noreply,
+         socket
+         |> assign_flash(:info, l("The FASP was asked to call back. Refresh the log to see it."))
+         |> load()}
+
+      {:error, reason} ->
+        {:noreply, assign_flash(socket, :error, Messages.error(reason))}
+    end
+  end
+
+  def handle_event("refresh_callbacks", _params, socket), do: {:noreply, load(socket)}
 
   def handle_event("add", %{"host" => host}, socket) do
     host = String.trim(host)
