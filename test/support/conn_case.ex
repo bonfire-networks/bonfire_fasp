@@ -1,0 +1,33 @@
+defmodule Bonfire.Fasp.ConnCase do
+  @moduledoc """
+  This module defines the test case to be used by
+  tests that require setting up a connection.
+
+  Such tests rely on `Phoenix.ConnTest`. If the test case interacts with the
+  database, we enable the SQL sandbox, so changes done to the database
+  are reverted at the end of every test.
+  """
+
+  use ExUnit.CaseTemplate
+
+  using do
+    quote do
+      # Import conveniences for testing with connections
+      import Plug.Conn
+      import Phoenix.ConnTest
+
+      import Bonfire.UI.Common.Testing.Helpers
+
+      # The default endpoint for testing
+      @endpoint Application.compile_env!(:bonfire, :endpoint_module)
+
+      @moduletag :ui
+    end
+  end
+
+  setup tags do
+    Bonfire.Common.Test.Interactive.setup_test_repo(tags)
+
+    {:ok, []}
+  end
+end
