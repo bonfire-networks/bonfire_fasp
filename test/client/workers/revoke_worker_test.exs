@@ -1,9 +1,9 @@
-defmodule Bonfire.Fasp.Workers.RevokeWorkerTest do
+defmodule Bonfire.Fasp.Client.Workers.RevokeWorkerTest do
   use Bonfire.Fasp.DataCase, async: false
 
   alias Bonfire.Common.URIs
   alias Bonfire.Fasp.Adapter
-  alias Bonfire.Fasp.Workers.RevokeWorker
+  alias Bonfire.Fasp.Client.Workers.RevokeWorker
 
   setup do
     %URI{host: host, port: port} = URI.parse(URIs.base_url())
@@ -11,7 +11,7 @@ defmodule Bonfire.Fasp.Workers.RevokeWorkerTest do
     Bonfire.Fasp.Helpers.registration_mode!(:open)
     Bonfire.Fasp.TestHost.mock()
 
-    {:ok, server} = Fasp.Registration.register(URIs.base_url())
+    {:ok, server} = Fasp.Client.Registration.register(URIs.base_url())
     {:ok, peer: server}
   end
 

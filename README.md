@@ -2,7 +2,7 @@
 
 Fediverse Auxiliary Service Providers (FASP) for Bonfire, built on the [fasp_ex](https://github.com/bonfire-networks/fasp_ex) library. This extension holds what the library leaves to the host: the peer table, the `Fasp.Adapter` implementation, routes and background jobs.
 
-Bonfire can be a fediverse server using a FASP (base URL `/fasp/server`), a FASP for other servers (base URL `/fasp/provider`), or both at once.
+Bonfire can be a client of a FASP (base URL `/fasp/client`), a FASP for other instances (base URL `/fasp/provider`), or both at once.
 
 ## Copyright and License
 

@@ -1,4 +1,4 @@
-defmodule Bonfire.Fasp.Web.Plugs.ProviderEnabled do
+defmodule Bonfire.Fasp.Provider.Web.Plugs.ProviderEnabled do
   @moduledoc "Answers 404 and halts unless `Bonfire.Fasp.Provider.enabled?/0`."
   @behaviour Plug
 

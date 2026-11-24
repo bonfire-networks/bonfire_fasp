@@ -13,7 +13,7 @@ defmodule Bonfire.Fasp.AdapterTest do
   defp peer(attrs \\ %{}) do
     struct!(
       %Fasp.Peer{
-        role: :server,
+        role: :client,
         base_url: "https://fasp.example.com/api",
         local_id: Fasp.Keys.generate_id(),
         remote_id: "their-id",
@@ -103,7 +103,7 @@ defmodule Bonfire.Fasp.AdapterTest do
 
   describe "base_url/1" do
     test "is the instance base URL with the path of the role" do
-      assert Adapter.base_url(:server) == URIs.base_url() <> "/fasp/server"
+      assert Adapter.base_url(:client) == URIs.base_url() <> "/fasp/client"
       assert Adapter.base_url(:provider) == URIs.base_url() <> "/fasp/provider"
     end
   end
@@ -132,52 +132,53 @@ defmodule Bonfire.Fasp.AdapterTest do
     end
   end
 
-  describe "registration_policy/1" do
+  describe "registration_policy/2" do
     @params %{"baseUrl" => "https://fedi.example.com"}
 
     # instance settings are cached outside the test sandbox and leak between tests
     setup do
       Helpers.registration_mode!(:allowlist)
-      :ok
+      %{conn: Plug.Test.conn(:post, "/fasp/provider/registration")}
     end
 
-    test "is the allow-list by default: closed for a server that is not in it" do
-      assert Adapter.registration_policy(@params) == :closed
+    test "is the allow-list by default: closed for a server that is not in it", %{conn: conn} do
+      assert Adapter.registration_policy(@params, conn) == :closed
     end
 
-    test "the allow-list opens for a server whose host is in it, whatever the path" do
+    test "the allow-list is closed for an unsigned request, even from a host in it", %{conn: conn} do
       Helpers.allowlist_host!("fedi.example.com")
 
-      assert Adapter.registration_policy(@params) == :open
-      assert Adapter.registration_policy(%{"baseUrl" => "https://fedi.example.com/base"}) == :open
-      assert Adapter.registration_policy(%{"baseUrl" => "https://other.example.com"}) == :closed
+      assert Adapter.registration_policy(@params, conn) == :closed
+
+      assert Adapter.registration_policy(%{"baseUrl" => "https://other.example.com"}, conn) ==
+               :closed
     end
 
-    test "the allow-list is closed without a base URL" do
+    test "the allow-list is closed without a base URL", %{conn: conn} do
       Helpers.allowlist_host!("fedi.example.com")
 
-      assert Adapter.registration_policy(%{}) == :closed
-      assert Adapter.registration_policy(%{"baseUrl" => 42}) == :closed
+      assert Adapter.registration_policy(%{}, conn) == :closed
+      assert Adapter.registration_policy(%{"baseUrl" => 42}, conn) == :closed
     end
 
-    test "open accepts anyone" do
+    test "open accepts anyone, signed or not", %{conn: conn} do
       Helpers.registration_mode!(:open)
 
-      assert Adapter.registration_policy(@params) == :open
-      assert Adapter.registration_policy(%{}) == :open
+      assert Adapter.registration_policy(@params, conn) == :open
+      assert Adapter.registration_policy(%{}, conn) == :open
     end
 
-    test "closed accepts nobody, even an allow-listed server" do
+    test "closed accepts nobody, even an allow-listed server", %{conn: conn} do
       Helpers.allowlist_host!("fedi.example.com")
       Helpers.registration_mode!(:closed)
 
-      assert Adapter.registration_policy(@params) == :closed
+      assert Adapter.registration_policy(@params, conn) == :closed
     end
 
-    test "an unknown mode counts as closed" do
+    test "an unknown mode counts as closed", %{conn: conn} do
       Helpers.registration_mode!(:whatever)
 
-      assert Adapter.registration_policy(@params) == :closed
+      assert Adapter.registration_policy(@params, conn) == :closed
     end
   end
 end

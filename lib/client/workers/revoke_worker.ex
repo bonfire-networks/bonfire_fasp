@@ -1,6 +1,6 @@
-defmodule Bonfire.Fasp.Workers.RevokeWorker do
+defmodule Bonfire.Fasp.Client.Workers.RevokeWorker do
   @moduledoc """
-  Revokes our registration at a FASP (`DELETE /registration`, `Fasp.Registration.revoke/1`) and stores the revocation.
+  Revokes our registration at a FASP (`DELETE /registration`, `Fasp.Client.Registration.revoke/1`) and stores the revocation.
 
   Args: `%{"local_id" => local_id}` of the peer. A failed call is retried; the revocation is stored once the FASP confirmed it, or after the last attempt, so an unreachable FASP cannot keep a registration alive on our side. A peer that is gone is cancelled.
   """
@@ -18,7 +18,7 @@ defmodule Bonfire.Fasp.Workers.RevokeWorker do
   end
 
   defp revoke(peer, job) do
-    case Fasp.Registration.revoke(peer) do
+    case Fasp.Client.Registration.revoke(peer) do
       :ok ->
         persist(peer)
 
@@ -33,6 +33,6 @@ defmodule Bonfire.Fasp.Workers.RevokeWorker do
   end
 
   defp persist(peer) do
-    with {:ok, _peer} <- Fasp.Registration.persist_revocation(peer), do: :ok
+    with {:ok, _peer} <- Fasp.Client.Registration.persist_revocation(peer), do: :ok
   end
 end

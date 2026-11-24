@@ -1,0 +1,132 @@
+<section class="bonfire-wrapper">
+  <div class="flex flex-col gap-6 p-4">
+    {#if !@authorized}
+      <div class="flex items-start gap-3">
+        <#Icon iconify="ph:lock-simple" class="size-5 text-muted shrink-0" />
+        <p class="text-sm text-muted">{l("Only instance admins can manage FASPs.")}</p>
+      </div>
+    {#else}
+      <div class="flex flex-col gap-1">
+        <h2 class="type-title">{l("Services we use")}</h2>
+        <p class="text-sm text-muted max-w-prose">
+          {l(
+            "Fediverse auxiliary service providers (FASPs) do work for this instance, such as storing media or scanning content. Add the ones you want this instance to use."
+          )}
+        </p>
+      </div>
+
+      <ul
+        :if={@peers != []}
+        class="flex flex-col divide-y divide-divider rounded-box border border-divider"
+      >
+        {#for peer <- @peers}
+          <li data-role="fasp_provider_entry" class="flex flex-col gap-2 p-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-medium text-base-content">{host(peer)}</span>
+              <span class="badge badge-sm badge-ghost font-normal text-muted">{state_label(peer.state)}</span>
+              <span
+                :for={capability <- peer.capabilities}
+                class="badge badge-sm badge-primary badge-outline font-normal"
+              >{capability["id"]} {capability["version"]}</span>
+              <div class="ml-auto flex gap-2">
+                <button
+                  :if={peer.state == :registered}
+                  data-role="fasp_load_capabilities"
+                  type="button"
+                  class="btn btn-sm btn-ghost"
+                  phx-click="Bonfire.Fasp.Client:load_capabilities"
+                  phx-value-local_id={peer.local_id}
+                >
+                  {l("Capabilities")}
+                </button>
+                <button
+                  :if={peer.state == :registered}
+                  data-role="fasp_revoke"
+                  type="button"
+                  class="btn btn-sm btn-outline btn-error"
+                  phx-click="Bonfire.Fasp.Client:revoke"
+                  phx-value-local_id={peer.local_id}
+                  data-confirm={l("Revoke the registration at this FASP?")}
+                >
+                  {l("Revoke")}
+                </button>
+              </div>
+            </div>
+
+            {#for capability <- Map.get(@offered, peer.local_id, [])}
+              <form data-role="fasp_capability" phx-change="Bonfire.Fasp.Client:toggle_capability">
+                <input type="hidden" name="local_id" value={peer.local_id}>
+                <input type="hidden" name="capability" value={capability["id"]}>
+                <input type="hidden" name="version" value={capability["version"]}>
+                <input type="hidden" name="enabled" value="false">
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="enabled"
+                    value="true"
+                    class="toggle toggle-sm toggle-primary"
+                    checked={enabled?(peer, capability)}
+                  />
+                  <span class="text-sm">{capability["id"]} {capability["version"]}</span>
+                </label>
+              </form>
+            {/for}
+          </li>
+        {/for}
+      </ul>
+
+      <form
+        data-role="fasp_add_form"
+        class="flex flex-wrap items-end gap-2"
+        phx-submit="Bonfire.Fasp.Client:add"
+      >
+        <label class="flex flex-col gap-1 flex-1 min-w-48">
+          <span class="text-sm text-muted">{l("FASP host")}</span>
+          <input
+            type="text"
+            name="host"
+            class="input input-sm w-full"
+            placeholder="fasp.example.com"
+            autocomplete="off"
+          />
+        </label>
+        <button type="submit" class="btn btn-sm btn-primary">{l("Add FASP")}</button>
+      </form>
+
+      {#case @add_result}
+        {#match {:ok, host}}
+          <div data-role="fasp_add_result" class="flex items-center gap-2 text-sm text-success">
+            <#Icon iconify="ph:check-circle-fill" class="size-4" />
+            <span>{l("Registered with %{host}.", host: host)}</span>
+          </div>
+        {#match {:manual, url}}
+          <div
+            data-role="fasp_add_result"
+            class="flex flex-col gap-2 rounded-box border border-divider p-3 text-sm"
+          >
+            <p>{l(
+                "This FASP wants you to sign up first. Open its sign-up page and enter the base URL below as the address of this instance. The FASP then sends you back here to finish."
+              )}</p>
+            <a
+              data-role="fasp_signup_link"
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link link-primary flex items-center gap-1 break-all"
+            >
+              <#Icon iconify="ph:arrow-square-out" class="size-4 shrink-0" />
+              {url}
+            </a>
+            <p class="text-muted">{l("The base URL of this instance, to copy:")}</p>
+            <code data-role="fasp_our_base_url" class="select-all break-all rounded bg-base-200 px-2 py-1">{@our_base_url}</code>
+          </div>
+        {#match {:error, message}}
+          <div data-role="fasp_add_error" class="flex items-center gap-2 text-sm text-error">
+            <#Icon iconify="ph:prohibit-duotone" class="size-4" />
+            <span>{message}</span>
+          </div>
+        {#match _}
+      {/case}
+    {/if}
+  </div>
+</section>

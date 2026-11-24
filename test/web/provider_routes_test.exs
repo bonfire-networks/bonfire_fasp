@@ -7,6 +7,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
   import Ecto.Query, only: [from: 2]
 
   alias Bonfire.Common.URIs
+  alias Bonfire.Federate.ActivityPub.Simulate
   alias Bonfire.Fasp.Helpers
   alias Bonfire.Fasp.Peer
   alias Bonfire.Fasp.Provider
@@ -72,10 +73,8 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
       assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
     end
 
-    test "host-meta.json has no FASP links" do
-      conn = build_conn() |> get("/.well-known/host-meta.json")
-
-      assert %{"links" => []} = json_response(conn, 200)
+    test "host-meta.json is 404" do
+      assert build_conn() |> get("/.well-known/host-meta.json") |> response(404)
     end
   end
 
@@ -108,18 +107,15 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
       end
     end
 
-    test "by default only a server of the allow-list may register" do
+    test "by default an unsigned registration is refused, even from a host of the allow-list" do
       {_key, conn} = post_registration("https://fedi.example.com")
       assert response(conn, 404)
-      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
 
       Helpers.allowlist_host!("fedi.example.com")
 
       {_key, conn} = post_registration("https://fedi.example.com")
-      assert %{"serverId" => _} = json_response(conn, 201)
-
-      {_key, conn} = post_registration("https://other.example.com")
       assert response(conn, 404)
+      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
     end
 
     test "open registration accepts any server" do
@@ -167,6 +163,168 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
                Bonfire.Common.Config.repo().get_by!(Peer, local_id: server_id)
 
       assert signed(:get, "/provider_info", "", auth) |> response(401)
+    end
+  end
+
+  describe "allow-list registration, proven by the ActivityPub signature of the registering server" do
+    setup do
+      enable_provider()
+      # instance settings are cached outside the test sandbox and leak between tests
+      Helpers.registration_mode!(:allowlist)
+      :ok
+    end
+
+    # a remote server with one actor, whose key we hold
+    defp new_server do
+      n = System.unique_integer([:positive])
+      host = "fasp#{n}.local"
+      id = "https://#{host}/users/sam"
+
+      {:ok, pem} = ActivityPub.Safety.Keys.generate_rsa_pem()
+      {:ok, private_key, public_key} = ActivityPub.Safety.Keys.keypair_from_pem(pem)
+
+      public_key_pem =
+        :public_key.pem_entry_encode(:SubjectPublicKeyInfo, public_key)
+        |> then(&:public_key.pem_encode([&1]))
+
+      actor =
+        Simulate.actor_json(id, "sam", %{
+          "publicKey" => %{
+            "id" => id <> "#main-key",
+            "owner" => id,
+            "publicKeyPem" => public_key_pem
+          }
+        })
+
+      %{
+        host: host,
+        id: id,
+        private_key: private_key,
+        actor: actor,
+        base_url: "https://#{host}/fasp/client"
+      }
+    end
+
+    defp serve_actors(servers) do
+      actors = Map.new(servers, &{&1.id, &1.actor})
+
+      Tesla.Mock.mock(fn
+        %{method: :get, url: url} ->
+          case actors do
+            %{^url => actor} -> Tesla.Mock.json(actor)
+            _ -> %Tesla.Env{status: 404, body: ""}
+          end
+      end)
+    end
+
+    defp registration_json(base_url) do
+      Jason.encode!(%{
+        "baseUrl" => base_url,
+        "faspId" => "client-fasp-id",
+        "publicKey" => Fasp.Keys.encode_public_key(Fasp.Keys.generate())
+      })
+    end
+
+    # posts `body` to the real endpoint, with a draft-cavage signature by the actor of `signer` over the digest of `signed_body`
+    defp post_signed_registration(signer, body, signed_body \\ nil) do
+      signed_body = signed_body || body
+      path = "/fasp/provider/registration"
+      host = URI.parse(URIs.base_url()).host
+      date = Calendar.strftime(DateTime.utc_now(), "%a, %d %b %Y %H:%M:%S GMT")
+      digest = "SHA-256=" <> Base.encode64(:crypto.hash(:sha256, signed_body))
+
+      signature =
+        HTTPSignatures.sign(signer.private_key, signer.id <> "#main-key", %{
+          "(request-target)": "post #{path}",
+          host: host,
+          date: date,
+          digest: digest
+        })
+
+      %{build_conn() | host: host, req_headers: [{"host", host}]}
+      |> put_req_header("date", date)
+      |> put_req_header("digest", digest)
+      |> put_req_header("signature", signature)
+      |> put_req_header("content-type", "application/json")
+      |> post(path, body)
+    end
+
+    test "signed by an actor of the allow-listed host that the baseUrl names: 201" do
+      server = new_server()
+      serve_actors([server])
+      Helpers.allowlist_host!(server.host)
+
+      conn = post_signed_registration(server, registration_json(server.base_url))
+
+      assert %{"serverId" => server_id, "publicKey" => _} = json_response(conn, 201)
+
+      assert %Peer{role: :provider, base_url: base_url} =
+               Bonfire.Common.Config.repo().get_by!(Peer, local_id: server_id)
+
+      assert base_url == server.base_url
+    end
+
+    test "signed by an actor of a host that is not in the allow-list: 404" do
+      server = new_server()
+      serve_actors([server])
+
+      conn = post_signed_registration(server, registration_json(server.base_url))
+
+      assert response(conn, 404)
+      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
+    end
+
+    test "signed by a host that claims the baseUrl of another host of the allow-list: 404" do
+      signer = new_server()
+      victim = new_server()
+      serve_actors([signer, victim])
+      Helpers.allowlist_host!(signer.host)
+      Helpers.allowlist_host!(victim.host)
+
+      conn = post_signed_registration(signer, registration_json(victim.base_url))
+
+      assert response(conn, 404)
+      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
+    end
+
+    test "unsigned, from a host of the allow-list: 404" do
+      server = new_server()
+      serve_actors([server])
+      Helpers.allowlist_host!(server.host)
+
+      conn =
+        json_conn() |> post("/fasp/provider/registration", registration_json(server.base_url))
+
+      assert response(conn, 404)
+      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
+    end
+
+    test "a body other than the one the digest was signed over: 404" do
+      server = new_server()
+      serve_actors([server])
+      Helpers.allowlist_host!(server.host)
+
+      body = registration_json(server.base_url)
+      assert %{"serverId" => _} = post_signed_registration(server, body) |> json_response(201)
+
+      conn =
+        post_signed_registration(
+          server,
+          registration_json(server.base_url),
+          registration_json("https://elsewhere.example.com/fasp/client")
+        )
+
+      assert response(conn, 404)
+    end
+
+    test "open mode still accepts an unsigned registration" do
+      Helpers.registration_mode!(:open)
+      server = new_server()
+
+      conn =
+        json_conn() |> post("/fasp/provider/registration", registration_json(server.base_url))
+
+      assert %{"serverId" => _} = json_response(conn, 201)
     end
   end
 

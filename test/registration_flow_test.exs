@@ -30,40 +30,44 @@ defmodule Bonfire.Fasp.RegistrationFlowTest do
   test "registers, reads provider_info, refuses an unknown capability and revokes" do
     Bonfire.Fasp.Helpers.registration_mode!(:open)
 
-    assert {:ok, %Fasp.Peer{role: :server, state: :registered} = server} =
-             Fasp.Registration.register(URIs.base_url())
+    assert {:ok, %Fasp.Peer{role: :client, state: :registered} = server} =
+             Fasp.Client.Registration.register(URIs.base_url())
 
     # the router stored the other half of the registration as a provider row
     assert [%Peer{state: :registered, local_id: provider_local_id, remote_id: provider_remote_id}] =
              rows(:provider)
 
-    assert [%Peer{state: :registered, local_id: server_local_id}] = rows(:server)
+    assert [%Peer{state: :registered, local_id: server_local_id}] = rows(:client)
     assert server_local_id == server.local_id
     assert provider_local_id == server.remote_id
     assert provider_remote_id == server.local_id
 
     # the stored keys sign and verify: provider_info is a signed call both ways
-    assert {:ok, %{"name" => name, "capabilities" => []}} = Fasp.ProviderInfo.fetch(server)
+    assert {:ok, %{"name" => name, "capabilities" => []}} = Fasp.Client.ProviderInfo.fetch(server)
     assert is_binary(name)
 
     # no capability is offered yet
-    assert {:error, :unknown_capability} = Fasp.Capabilities.activate(server, "callback", "1.0")
+    assert {:error, :unknown_capability} =
+             Fasp.Client.Capabilities.activate(server, "callback", "1.0")
+
     assert %Fasp.Peer{capabilities: []} = Adapter.get_peer_by_local_id(server.local_id)
 
-    assert :ok = Fasp.Registration.revoke(server)
-    assert {:ok, %Fasp.Peer{state: :revoked}} = Fasp.Registration.persist_revocation(server)
+    assert :ok = Fasp.Client.Registration.revoke(server)
 
-    assert [%Peer{state: :revoked}] = rows(:server)
+    assert {:ok, %Fasp.Peer{state: :revoked}} =
+             Fasp.Client.Registration.persist_revocation(server)
+
+    assert [%Peer{state: :revoked}] = rows(:client)
     # the provider side marked its row revoked when it handled the call
     assert [%Peer{state: :revoked}] = rows(:provider)
 
     # a revoked peer no longer authenticates
-    assert {:error, _} = Fasp.ProviderInfo.fetch(server)
+    assert {:error, _} = Fasp.Client.ProviderInfo.fetch(server)
   end
 
   test "a closed registration policy registers nothing" do
-    assert {:error, :closed} = Fasp.Registration.register(URIs.base_url())
-    assert rows(:server) == []
+    assert {:error, :closed} = Fasp.Client.Registration.register(URIs.base_url())
+    assert rows(:client) == []
     assert rows(:provider) == []
   end
 
@@ -71,7 +75,7 @@ defmodule Bonfire.Fasp.RegistrationFlowTest do
     Process.delete(:ssrf_allow_hosts)
     Bonfire.Fasp.Helpers.registration_mode!(:open)
 
-    assert {:error, {:ssrf, _}} = Fasp.Registration.register("http://127.0.0.1:4000")
-    assert rows(:server) == []
+    assert {:error, {:ssrf, _}} = Fasp.Client.Registration.register("http://127.0.0.1:4000")
+    assert rows(:client) == []
   end
 end

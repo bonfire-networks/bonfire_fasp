@@ -1,0 +1,83 @@
+defmodule Bonfire.Fasp.Client.LiveHandler do
+  @moduledoc """
+  Handles the `phx-click="Bonfire.Fasp.Client:..."` events of `Bonfire.Fasp.Client.Web.ServicesLive`, and loads its data. The work is in `Bonfire.Fasp.Client`, which refuses anyone who may not configure the instance.
+  """
+  use Bonfire.UI.Common.Web, :live_handler
+
+  alias Bonfire.Fasp.Client.Web.Messages
+
+  @doc "Assigns the FASPs we use; `authorized: false` and none when the viewer may not configure the instance."
+  def load(socket) do
+    case Bonfire.Fasp.Client.list_peers(opts(socket)) do
+      {:ok, peers} ->
+        assign(socket,
+          authorized: true,
+          peers: peers,
+          our_base_url: Bonfire.Fasp.Adapter.base_url(:client)
+        )
+
+      _ ->
+        assign(socket, authorized: false, peers: [], our_base_url: nil)
+    end
+  end
+
+  def handle_event("add", %{"host" => host}, socket) do
+    host = String.trim(host)
+
+    result =
+      if host == "" do
+        {:error, l("Enter the host of a FASP.")}
+      else
+        case Bonfire.Fasp.Client.add_provider(host, opts(socket)) do
+          {:ok, %Fasp.Peer{base_url: base_url}} -> {:ok, URI.parse(base_url).host || host}
+          {:manual_required, url} -> {:manual, url}
+          {:error, reason} -> {:error, Messages.error(reason)}
+        end
+      end
+
+    {:noreply, socket |> assign(add_result: result) |> load()}
+  end
+
+  def handle_event("revoke", %{"local_id" => local_id}, socket) do
+    case Bonfire.Fasp.Client.revoke(local_id, opts(socket)) do
+      {:ok, _job} ->
+        {:noreply, socket |> assign_flash(:info, l("The revocation is scheduled.")) |> load()}
+
+      {:error, reason} ->
+        {:noreply, assign_flash(socket, :error, Messages.error(reason))}
+    end
+  end
+
+  def handle_event("load_capabilities", %{"local_id" => local_id}, socket) do
+    case Bonfire.Fasp.Client.offered_capabilities(local_id, opts(socket)) do
+      {:ok, capabilities} ->
+        {:noreply,
+         assign(socket, offered: Map.put(socket.assigns.offered, local_id, capabilities))}
+
+      {:error, reason} ->
+        {:noreply, assign_flash(socket, :error, Messages.error(reason))}
+    end
+  end
+
+  def handle_event(
+        "toggle_capability",
+        %{"local_id" => local_id, "capability" => id, "version" => version} = params,
+        socket
+      ) do
+    case Bonfire.Fasp.Client.set_capability(
+           local_id,
+           id,
+           version,
+           params["enabled"] == "true",
+           opts(socket)
+         ) do
+      {:ok, _peer} ->
+        {:noreply, load(socket)}
+
+      {:error, reason} ->
+        {:noreply, socket |> assign_flash(:error, Messages.error(reason)) |> load()}
+    end
+  end
+
+  defp opts(socket), do: [current_user: current_user(socket)]
+end

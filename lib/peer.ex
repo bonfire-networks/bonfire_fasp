@@ -11,7 +11,7 @@ defmodule Bonfire.Fasp.Peer do
   @primary_key {:id, :binary_id, autogenerate: true}
 
   schema "bonfire_fasp_peer" do
-    field(:role, Ecto.Enum, values: [:server, :provider])
+    field(:role, Ecto.Enum, values: [:client, :provider])
     field(:base_url, :string)
     field(:local_id, :string)
     field(:remote_id, :string)
