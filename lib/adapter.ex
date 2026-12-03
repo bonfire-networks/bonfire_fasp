@@ -54,7 +54,10 @@ defmodule Bonfire.Fasp.Adapter do
 
     %{
       "name" =>
-        Config.get([:ui, :theme, :instance_name], nil) || Bonfire.Application.name_and_flavour(),
+        Config.get([:ui, :theme, :instance_name], nil) ||
+          Bonfire.Common.Utils.maybe_apply(Bonfire.Application, :name_and_flavour, [],
+            fallback_return: nil
+          ),
       "privacyPolicy" => [%{"url" => base_url <> "/privacy", "language" => "en"}],
       "capabilities" => capabilities()
     }
