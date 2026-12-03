@@ -15,7 +15,11 @@ defmodule Bonfire.Fasp.Client.Web.ServicesLive do
      socket
      |> assign(
        page_title: l("Services we use"),
-       nav_items: Bonfire.UI.Me.InstanceSidebarSettingsNavLive.declared_nav() |> List.wrap(),
+       nav_items:
+         if(nav = maybe_module(Bonfire.UI.Me.InstanceSidebarSettingsNavLive),
+           do: nav.declared_nav()
+         )
+         |> List.wrap(),
        without_sidebar: :minimal,
        back: true,
        selected_tab: "fasp_client",
