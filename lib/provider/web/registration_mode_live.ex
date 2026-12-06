@@ -1,6 +1,6 @@
 defmodule Bonfire.Fasp.Provider.Web.RegistrationModeLive do
   @moduledoc """
-  Radio cards that turn the provider role on or off and set who may register with this instance as their FASP: Disabled (the default), No new registrations, Archipelago, All. They save through `Bonfire.Fasp.Provider.Registrations.set_choice/2`: Disabled turns the `Bonfire.Fasp.Provider` module off, the others turn it on and set the instance setting `[:bonfire_fasp, :provider_registration]`. The same pattern as `Bonfire.UI.Me.SettingsViewsLive.FederationModeLive`: the native radios and CSS own the highlight, `phx-change` saves, and the grid is `phx-update="ignore"` so the re-render after saving does not reset the choice.
+  Radio cards that turn the provider role on or off and set who may register with this instance as their FASP: Disabled (the default), No new registrations, Archipelago, All. They save through `Bonfire.Fasp.Provider.Registrations.set_choice/2`: Disabled turns the `Bonfire.Fasp.Provider` module off, the others turn it on and set the instance setting `[:bonfire_fasp, :provider_registration]`. The same pattern as `Bonfire.Federate.ActivityPub.Web.FederationModeLive`: the native radios and CSS own the highlight, `phx-change` saves, and the grid is `phx-update="ignore"` so the re-render after saving does not reset the choice.
   """
   use Bonfire.UI.Common.Web, :stateless_component
 
