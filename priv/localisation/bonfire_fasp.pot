@@ -1,0 +1,298 @@
+#: lib/client/web/services_live.sface:138
+#, elixir-autogen, elixir-format
+msgid "Add FASP"
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:35
+#, elixir-autogen, elixir-format
+msgid "All"
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:29
+#, elixir-autogen, elixir-format
+msgid "Allow-list only"
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:36
+#, elixir-autogen, elixir-format
+msgid "Any instance"
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:38
+#, elixir-autogen, elixir-format
+msgid "Any instance can register."
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:28
+#, elixir-autogen, elixir-format
+msgid "Archipelago"
+msgstr ""
+
+#: lib/client/web/services_live.sface:94
+#, elixir-autogen, elixir-format
+msgid "Callbacks received"
+msgstr ""
+
+#: lib/client/web/services_live.sface:40
+#, elixir-autogen, elixir-format
+msgid "Capabilities"
+msgstr ""
+
+#: lib/provider/web/services_live.sface:47
+#, elixir-autogen, elixir-format
+msgid "Debug callback calls received"
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:14
+#, elixir-autogen, elixir-format
+msgid "Disabled"
+msgstr ""
+
+#: lib/client/live_handler.ex:47
+#, elixir-autogen, elixir-format
+msgid "Enter the host of a FASP."
+msgstr ""
+
+#: lib/client/web/services_live.sface:129
+#, elixir-autogen, elixir-format
+msgid "FASP host"
+msgstr ""
+
+#: lib/integration.ex:9
+#, elixir-autogen, elixir-format
+msgid "Fediverse Auxiliary Service Providers"
+msgstr ""
+
+#: lib/client/web/services_live.sface:12
+#, elixir-autogen, elixir-format
+msgid "Fediverse auxiliary service providers (FASPs) can provide services for this instance, such as storing media or scanning content. Add the ones you want this instance to use. Make sure you trust any provider you add, as your instance may share sensitive information with them."
+msgstr ""
+
+#: lib/provider/web/services_live.sface:27
+#, elixir-autogen, elixir-format
+msgid "Instances registered with us"
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:44
+#, elixir-autogen, elixir-format
+msgid "Manage archipelago federation allow-list"
+msgstr ""
+
+#: lib/provider/web/services_live.sface:61
+#, elixir-autogen, elixir-format
+msgid "No call received yet."
+msgstr ""
+
+#: lib/client/web/services_live.sface:120
+#, elixir-autogen, elixir-format
+msgid "No callback received yet."
+msgstr ""
+
+#: lib/provider/web/services_live.sface:39
+#, elixir-autogen, elixir-format
+msgid "No instance has registered yet."
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:21
+#, elixir-autogen, elixir-format
+msgid "No new registrations"
+msgstr ""
+
+#: lib/client/web/messages.ex:7
+#, elixir-autogen, elixir-format
+msgid "No registration is waiting for that id."
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:22
+#, elixir-autogen, elixir-format
+msgid "Nobody new"
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:15
+#, elixir-autogen, elixir-format
+msgid "Off"
+msgstr ""
+
+#: lib/client/web/messages.ex:8
+#: lib/client/web/services_live.sface:6
+#: lib/provider/web/services_live.sface:6
+#, elixir-autogen, elixir-format
+msgid "Only instance admins can manage FASPs."
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:31
+#, elixir-autogen, elixir-format
+msgid "Only instances on the archipelago allow-list can register."
+msgstr ""
+
+#: lib/client/web/services_live.sface:101
+#, elixir-autogen, elixir-format
+msgid "Refresh"
+msgstr ""
+
+#: lib/client/web/services_live.ex:37
+#: lib/provider/web/services_live.ex:37
+#, elixir-autogen, elixir-format
+msgid "Registered"
+msgstr ""
+
+#: lib/client/web/registration_completion_controller.ex:19
+#: lib/client/web/services_live.sface:145
+#, elixir-autogen, elixir-format
+msgid "Registered with %{host}."
+msgstr ""
+
+#: lib/client/web/services_live.sface:61
+#, elixir-autogen, elixir-format
+msgid "Revoke"
+msgstr ""
+
+#: lib/client/web/services_live.sface:59
+#, elixir-autogen, elixir-format
+msgid "Revoke the registration at this FASP?"
+msgstr ""
+
+#: lib/client/web/services_live.ex:39
+#: lib/provider/web/services_live.ex:38
+#, elixir-autogen, elixir-format
+msgid "Revoked"
+msgstr ""
+
+#: lib/provider/web/services_live.ex:14
+#, elixir-autogen, elixir-format
+msgid "Services we provide"
+msgstr ""
+
+#: lib/client/web/services_live.ex:17
+#, elixir-autogen, elixir-format
+msgid "Services we use"
+msgstr ""
+
+#: lib/client/web/messages.ex:30
+#, elixir-autogen, elixir-format
+msgid "Something went wrong: %{reason}"
+msgstr ""
+
+#: lib/client/web/services_live.sface:50
+#, elixir-autogen, elixir-format
+msgid "Test callback"
+msgstr ""
+
+#: lib/client/web/messages.ex:11
+#, elixir-autogen, elixir-format
+msgid "That FASP does not offer this capability."
+msgstr ""
+
+#: lib/client/web/messages.ex:5
+#, elixir-autogen, elixir-format
+msgid "That FASP is not accepting registrations."
+msgstr ""
+
+#: lib/client/web/messages.ex:6
+#, elixir-autogen, elixir-format
+msgid "That FASP is not available right now. Try again later."
+msgstr ""
+
+#: lib/client/web/messages.ex:13
+#, elixir-autogen, elixir-format
+msgid "That FASP sent an answer we could not use."
+msgstr ""
+
+#: lib/client/web/messages.ex:14
+#, elixir-autogen, elixir-format
+msgid "That address is not allowed."
+msgstr ""
+
+#: lib/client/web/messages.ex:9
+#: lib/client/web/messages.ex:10
+#, elixir-autogen, elixir-format
+msgid "That host does not offer a FASP."
+msgstr ""
+
+#: lib/client/web/messages.ex:25
+#: lib/client/web/messages.ex:28
+#, elixir-autogen, elixir-format
+msgid "The FASP answered with status %{status}."
+msgstr ""
+
+#: lib/client/web/registration_completion_controller.ex:27
+#, elixir-autogen, elixir-format
+msgid "The FASP did not accept the registration yet: finish the sign-up there first."
+msgstr ""
+
+#: lib/client/web/messages.ex:22
+#, elixir-autogen, elixir-format
+msgid "The FASP found a problem with the registration."
+msgstr ""
+
+#: lib/client/web/messages.ex:18
+#, elixir-autogen, elixir-format
+msgid "The FASP found a problem with the registration: %{details}"
+msgstr ""
+
+#: lib/client/live_handler.ex:32
+#, elixir-autogen, elixir-format
+msgid "The FASP was asked to call back. Refresh the log to see it."
+msgstr ""
+
+#: lib/client/web/services_live.sface:165
+#, elixir-autogen, elixir-format
+msgid "The base URL of this instance, to copy:"
+msgstr ""
+
+#: lib/client/live_handler.ex:62
+#, elixir-autogen, elixir-format
+msgid "The revocation is scheduled."
+msgstr ""
+
+#: lib/client/web/services_live.sface:152
+#, elixir-autogen, elixir-format
+msgid "This FASP wants you to sign up first. Open its sign-up page and enter the base URL below as the address of this instance. The FASP then sends you back here to finish."
+msgstr ""
+
+#: lib/provider/web/services_live.sface:12
+#, elixir-autogen, elixir-format
+msgid "This instance can act as a fediverse auxiliary service provider (FASP) for other instances. Choose whether it does, and which instances may register with it."
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:17
+#, elixir-autogen, elixir-format
+msgid "This instance doesn't act as a FASP provider."
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.ex:24
+#, elixir-autogen, elixir-format
+msgid "This instance keeps serving the instances already registered."
+msgstr ""
+
+#: lib/client/web/messages.ex:12
+#, elixir-autogen, elixir-format
+msgid "Turn this capability on at that FASP first."
+msgstr ""
+
+#: lib/client/web/services_live.ex:40
+#: lib/provider/web/services_live.ex:39
+#, elixir-autogen, elixir-format
+msgid "Unknown"
+msgstr ""
+
+#: lib/integration.ex:11
+#: lib/integration.ex:11
+#, elixir-autogen, elixir-format
+msgid "Use and offer fediverse auxiliary services, such as media storage"
+msgstr ""
+
+#: lib/client/web/services_live.ex:38
+#, elixir-autogen, elixir-format
+msgid "Waiting for the sign-up"
+msgstr ""
+
+#: lib/provider/web/registration_mode_live.sface:8
+#, elixir-autogen, elixir-format
+msgid "Who may register"
+msgstr ""
+
+#: lib/provider/live_handler.ex:23
+#, elixir-autogen, elixir-format
+msgid "You can't change this."
+msgstr ""
