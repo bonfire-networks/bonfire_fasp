@@ -41,6 +41,8 @@ defmodule Bonfire.Fasp.Client.Web.ServicesLive do
 
   def host(%{base_url: base_url}), do: URI.parse(base_url).host || base_url
 
+  def registered_count(peers), do: Enum.count(peers, &(&1.state == :registered))
+
   def callback_active?(peer), do: Bonfire.Fasp.DebugCallback.active?(peer)
 
   def body_text(nil), do: "-"

@@ -14,13 +14,35 @@ defmodule Bonfire.Fasp.Client.LiveHandler do
 
         assign(socket,
           authorized: true,
-          peers: peers,
+          peers: in_order(peers, socket),
           callbacks: callbacks,
           our_base_url: Bonfire.Fasp.Adapter.base_url(:client)
         )
 
       _ ->
-        assign(socket, authorized: false, peers: [], callbacks: [], our_base_url: nil)
+        assign(socket,
+          authorized: false,
+          peers: [],
+          callbacks: [],
+          our_base_url: nil
+        )
+    end
+  end
+
+  # the registered FASPs in the admin's order, then the others
+  defp in_order(peers, socket) do
+    {:ok, ordered} = Bonfire.Fasp.Client.ordered_peers(opts(socket))
+    ordered ++ Enum.reject(peers, &(&1.state == :registered))
+  end
+
+  def handle_event("move_peer", %{"peer" => local_id, "direction" => direction}, socket)
+      when direction in ["up", "down"] do
+    case Bonfire.Fasp.Client.move_peer(local_id, String.to_existing_atom(direction), opts(socket)) do
+      :ok ->
+        {:noreply, load(socket)}
+
+      {:error, reason} ->
+        {:noreply, socket |> assign_flash(:error, Messages.error(reason)) |> load()}
     end
   end
 

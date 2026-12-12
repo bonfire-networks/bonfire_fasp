@@ -19,9 +19,18 @@
         :if={@peers != []}
         class="flex flex-col divide-y divide-divider rounded-box border border-divider"
       >
-        {#for peer <- @peers}
-          <li data-role="fasp_provider_entry" class="flex flex-col gap-2 p-3">
+        {#for {peer, idx} <- Enum.with_index(@peers)}
+          <li id={"fasp-peer-#{idx}"} data-role="fasp_provider_entry" class="flex flex-col gap-2 p-3">
             <div class="flex flex-wrap items-center gap-2">
+              <div :if={peer.state == :registered and registered_count(@peers) >= 2} class="join">
+                <Bonfire.UI.Common.MoveButtonsLive
+                  event="Bonfire.Fasp.Client:move_peer"
+                  values={%{peer: peer.local_id}}
+                  label={host(peer)}
+                  first={idx == 0}
+                  last={idx == registered_count(@peers) - 1}
+                />
+              </div>
               <span class="text-sm font-medium text-base-content">{host(peer)}</span>
               <span class="badge badge-sm badge-ghost font-normal text-muted">{state_label(peer.state)}</span>
               <span

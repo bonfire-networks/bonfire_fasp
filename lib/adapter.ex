@@ -29,6 +29,7 @@ defmodule Bonfire.Fasp.Adapter do
   @impl true
   def insert_peer(%Fasp.Peer{} = peer) do
     with {:ok, row} <- %Peer{} |> Peer.changeset(Peer.attrs(peer)) |> repo().insert() do
+      Bonfire.Fasp.Client.forget_cached(row.local_id)
       {:ok, Peer.to_fasp(row)}
     end
   end
@@ -37,6 +38,7 @@ defmodule Bonfire.Fasp.Adapter do
   def update_peer(%Fasp.Peer{local_id: local_id}, attrs) do
     with %Peer{} = row <- repo().get_by(Peer, local_id: local_id),
          {:ok, row} <- row |> Peer.changeset(Peer.attrs(attrs)) |> repo().update() do
+      Bonfire.Fasp.Client.forget_cached(row.local_id)
       {:ok, Peer.to_fasp(row)}
     else
       nil -> {:error, :not_found}
