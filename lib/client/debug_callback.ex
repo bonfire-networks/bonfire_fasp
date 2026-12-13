@@ -16,7 +16,7 @@ defmodule Bonfire.Fasp.Client.DebugCallback do
   """
   def trigger(local_id, opts \\ []) do
     with :ok <- Admin.check(opts) do
-      case Adapter.get_peer_by_local_id(local_id) do
+      case Adapter.get_peer_by_local_id(local_id, :client) do
         %Fasp.Peer{role: :client, state: :registered} = peer ->
           if DebugCallback.active?(peer),
             do: call(peer, opts[:body] || default_body()),

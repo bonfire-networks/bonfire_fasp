@@ -14,7 +14,7 @@ defmodule Bonfire.Fasp.Client.PeersWithCapabilityTest do
 
   alias Bonfire.Fasp.Adapter
   alias Bonfire.Fasp.Client
-  alias Bonfire.Fasp.Peer
+  alias Bonfire.Fasp.Client.PeerProvider
 
   @rms %{"id" => "rms", "version" => "0.1"}
 
@@ -26,8 +26,9 @@ defmodule Bonfire.Fasp.Client.PeersWithCapabilityTest do
         struct!(
           %Fasp.Peer{
             role: :client,
-            base_url: "https://fasp.example.com/fasp",
-            local_id: Fasp.Keys.generate_id(),
+            # one host for each FASP (a server is one row), unless the test gives one
+            base_url: "https://fasp#{System.unique_integer([:positive])}.example.com/fasp",
+            local_id: "replaced by the id of the AP Peer",
             remote_id: "our-id-at-the-fasp",
             private_key: Fasp.Keys.generate(),
             remote_public_key: {:ed_pub, :ed25519, elem(Fasp.Keys.generate(), 2)},
@@ -45,7 +46,7 @@ defmodule Bonfire.Fasp.Client.PeersWithCapabilityTest do
     do: Adapter.update_peer(peer, %{capabilities: capabilities})
 
   defp registered_at(peer, datetime) do
-    repo().get_by!(Peer, local_id: peer.local_id)
+    repo().get!(PeerProvider, peer.local_id)
     |> Ecto.Changeset.change(inserted_at: datetime)
     |> repo().update!()
 
@@ -60,7 +61,7 @@ defmodule Bonfire.Fasp.Client.PeersWithCapabilityTest do
     )
   end
 
-  defp ids, do: Enum.map(Client.peers_with_capability("rms"), & &1.local_id)
+  defp ids, do: Enum.map(Client.peers_with_capability("rms"), & &1.id)
 
   # an older and a newer peer with `rms`
   defp two! do
@@ -71,6 +72,61 @@ defmodule Bonfire.Fasp.Client.PeersWithCapabilityTest do
 
   test "no peer: []" do
     assert [] == Client.peers_with_capability("rms")
+  end
+
+  describe "a server that is both our FASP and our client" do
+    setup do
+      url = "https://both.example.com/fasp"
+      as_fasp = fasp!([@rms], base_url: url)
+      as_client = fasp!([@rms], base_url: url, role: :provider)
+      {:ok, as_fasp: as_fasp, as_client: as_client}
+    end
+
+    test "shows once in the FASPs we use and once in the servers using us", %{
+      as_fasp: as_fasp,
+      as_client: as_client
+    } do
+      assert as_fasp.local_id == as_client.local_id
+
+      assert {:ok, [%PeerProvider{}]} = Client.list_peers(skip_boundary_check: true)
+
+      assert {:ok, [%Fasp.Peer{role: :provider}]} =
+               Bonfire.Fasp.Provider.Registrations.list(skip_boundary_check: true)
+
+      assert [as_fasp.local_id] == ids()
+    end
+
+    test "marking the FASP side not recognised leaves the client side registered", %{
+      as_fasp: as_fasp,
+      as_client: as_client
+    } do
+      Client.mark_unrecognised(Bonfire.Fasp.Peer.get(as_fasp.local_id, :client))
+
+      assert %Fasp.Peer{state: :unrecognised} =
+               Adapter.get_peer_by_local_id(as_fasp.local_id, :client)
+
+      assert %Fasp.Peer{state: :registered} =
+               Adapter.get_peer_by_local_id(as_client.local_id, :provider)
+
+      assert [] == Client.peers_with_capability("rms")
+    end
+
+    test "the admin's order and the cache keys use the local id", %{as_fasp: as_fasp} do
+      other = fasp!([@rms])
+      assert :ok = Client.move_peer(as_fasp.local_id, :up, skip_boundary_check: true)
+      assert [as_fasp.local_id, other.local_id] == ids()
+
+      assert [as_fasp.local_id] ==
+               Settings.get([:bonfire_fasp, :peer_order], [], scope: :instance) |> Enum.take(1)
+    end
+  end
+
+  test "two pending sign-ups of one FASP leave one entry (they replace each other)" do
+    fasp!([], base_url: "https://signup.example.com/fasp", state: :pending_manual)
+    fasp!([], base_url: "https://signup.example.com/fasp", state: :pending_manual)
+
+    assert {:ok, [%PeerProvider{state: :pending_manual}]} =
+             Client.list_peers(skip_boundary_check: true)
   end
 
   test "a registered peer without the capability gives [], and the peer once it is enabled" do
@@ -244,7 +300,7 @@ defmodule Bonfire.Fasp.Client.PeerWithCapabilityTest do
 
   alias Bonfire.Fasp.Adapter
   alias Bonfire.Fasp.Client
-  alias Bonfire.Fasp.Peer
+  alias Bonfire.Fasp.Client.PeerProvider
 
   @rms %{"id" => "rms", "version" => "0.1"}
 
@@ -252,8 +308,8 @@ defmodule Bonfire.Fasp.Client.PeerWithCapabilityTest do
     {:ok, peer} =
       Adapter.insert_peer(%Fasp.Peer{
         role: :client,
-        base_url: "https://fasp.example.com/fasp",
-        local_id: Fasp.Keys.generate_id(),
+        base_url: "https://fasp#{System.unique_integer([:positive])}.example.com/fasp",
+        local_id: "replaced by the id of the AP Peer",
         remote_id: "our-id-at-the-fasp",
         private_key: Fasp.Keys.generate(),
         remote_public_key: {:ed_pub, :ed25519, elem(Fasp.Keys.generate(), 2)},
@@ -261,7 +317,7 @@ defmodule Bonfire.Fasp.Client.PeerWithCapabilityTest do
         state: :registered
       })
 
-    Bonfire.Fasp.repo().get_by!(Peer, local_id: peer.local_id)
+    Bonfire.Fasp.repo().get!(PeerProvider, peer.local_id)
     |> Ecto.Changeset.change(inserted_at: inserted_at)
     |> Bonfire.Fasp.repo().update!()
 
@@ -275,14 +331,14 @@ defmodule Bonfire.Fasp.Client.PeerWithCapabilityTest do
     assert nil == Client.peer_with_capability("rms")
 
     {:ok, _} = Adapter.update_peer(peer, %{capabilities: [@rms]})
-    assert %Fasp.Peer{local_id: id} = Client.peer_with_capability("rms")
+    assert %PeerProvider{id: id} = Client.peer_with_capability("rms")
     assert id == peer.local_id
   end
 
   test "with two, the newest, and the first of the order when there is one" do
     older = fasp!([@rms], ~U[2026-01-01 00:00:00.000000Z])
     newer = fasp!([@rms], ~U[2026-02-01 00:00:00.000000Z])
-    assert %Fasp.Peer{local_id: id} = Client.peer_with_capability("rms")
+    assert %PeerProvider{id: id} = Client.peer_with_capability("rms")
     assert id == newer.local_id
 
     {:ok, _} =
@@ -291,13 +347,13 @@ defmodule Bonfire.Fasp.Client.PeerWithCapabilityTest do
         skip_boundary_check: true
       )
 
-    assert %Fasp.Peer{local_id: id} = Client.peer_with_capability("rms")
+    assert %PeerProvider{id: id} = Client.peer_with_capability("rms")
     assert id == older.local_id
   end
 
   test "a revoked peer gives nil" do
     peer = fasp!([@rms], ~U[2026-01-01 00:00:00.000000Z])
-    assert %Fasp.Peer{} = Client.peer_with_capability("rms")
+    assert %PeerProvider{} = Client.peer_with_capability("rms")
 
     {:ok, _} = Adapter.update_peer(peer, %{state: :revoked})
     assert nil == Client.peer_with_capability("rms")

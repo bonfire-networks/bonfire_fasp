@@ -21,11 +21,9 @@ defmodule Bonfire.Fasp.Provider.Web.DebugCallbackPageTest do
     Helpers.registration_mode!(:open)
     DebugCallback.clear(:provider)
 
-    %URI{host: host, port: port} = URI.parse(URIs.base_url())
-    Process.put(:ssrf_allow_hosts, ["#{host}:#{port}"])
-    Bonfire.Fasp.TestHost.mock()
+    host = Helpers.self_as_fasp!()
 
-    {:ok, peer} = Fasp.Client.Registration.register(URIs.base_url())
+    {:ok, peer} = Client.add_provider(host, @skip)
     {:ok, _} = Client.set_capability(peer.local_id, "callback", "0.1", true, @skip)
     {:ok, peer: peer}
   end
@@ -49,7 +47,7 @@ defmodule Bonfire.Fasp.Provider.Web.DebugCallbackPageTest do
     |> assert_has("[data-role=fasp_debug_entry]", count: 1)
     |> assert_has("[data-role=fasp_debug_entry]", text: "127.0.0.1")
     |> assert_has("[data-role=fasp_debug_entry]", text: "pong")
-    |> assert_has("[data-role=fasp_debug_entry]", text: URIs.base_url())
+    |> assert_has("[data-role=fasp_debug_entry]", text: "https://client.local")
   end
 
   test "no log while the instance does not offer callback" do

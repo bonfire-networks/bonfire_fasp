@@ -10,7 +10,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
   alias Bonfire.Common.URIs
   alias Bonfire.Federate.ActivityPub.Simulate
   alias Bonfire.Fasp.Helpers
-  alias Bonfire.Fasp.Peer
+  alias Bonfire.Fasp.Provider.PeerClient
   alias Bonfire.Fasp.Provider
 
   @fasp_rel "https://fasp.dev/ns#baseUrl"
@@ -83,7 +83,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
              |> post("/fasp/provider/capabilities/callback/1.0/activation", "")
              |> response(404)
 
-      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
+      assert Bonfire.Common.Config.repo().all(from(p in PeerClient, select: p.id)) == []
     end
 
     test "host-meta.json is 404" do
@@ -128,7 +128,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
 
       {_key, conn} = post_registration("https://fedi.example.com")
       assert response(conn, 404)
-      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
+      assert Bonfire.Common.Config.repo().all(from(p in PeerClient, select: p.id)) == []
     end
 
     test "open registration accepts any server" do
@@ -172,8 +172,8 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
 
       assert signed(:delete, "/registration", "", auth) |> response(204)
 
-      assert %Peer{state: :revoked} =
-               Bonfire.Common.Config.repo().get_by!(Peer, local_id: server_id)
+      assert %PeerClient{state: :revoked} =
+               Bonfire.Common.Config.repo().get!(PeerClient, server_id)
 
       assert signed(:get, "/provider_info", "", auth) |> response(401)
     end
@@ -271,8 +271,8 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
 
       assert %{"serverId" => server_id, "publicKey" => _} = json_response(conn, 201)
 
-      assert %Peer{role: :provider, base_url: base_url} =
-               Bonfire.Common.Config.repo().get_by!(Peer, local_id: server_id)
+      assert %Fasp.Peer{role: :provider, base_url: base_url} =
+               Bonfire.Fasp.Adapter.get_peer_by_local_id(server_id, :provider)
 
       assert base_url == server.base_url
     end
@@ -284,7 +284,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
       conn = post_signed_registration(server, registration_json(server.base_url))
 
       assert response(conn, 404)
-      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
+      assert Bonfire.Common.Config.repo().all(from(p in PeerClient, select: p.id)) == []
     end
 
     test "signed by a host that claims the baseUrl of another host of the allow-list: 404" do
@@ -297,7 +297,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
       conn = post_signed_registration(signer, registration_json(victim.base_url))
 
       assert response(conn, 404)
-      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
+      assert Bonfire.Common.Config.repo().all(from(p in PeerClient, select: p.id)) == []
     end
 
     test "unsigned, from a host of the allow-list: 404" do
@@ -309,7 +309,7 @@ defmodule Bonfire.Fasp.Web.ProviderRoutesTest do
         json_conn() |> post("/fasp/provider/registration", registration_json(server.base_url))
 
       assert response(conn, 404)
-      assert Bonfire.Common.Config.repo().all(from(p in Peer, select: p.id)) == []
+      assert Bonfire.Common.Config.repo().all(from(p in PeerClient, select: p.id)) == []
     end
 
     test "a body other than the one the digest was signed over: 404" do

@@ -43,7 +43,8 @@ defmodule Bonfire.Fasp.Dance.FaspDanceTest do
   defp reset_state(hosts) do
     for instance <- [:a, :b] do
       on_instance(instance, fn ->
-        repo().delete_all(Peer)
+        repo().delete_all(Bonfire.Fasp.Client.PeerProvider)
+        repo().delete_all(Bonfire.Fasp.Provider.PeerClient)
         Helpers.registration_mode!(:allowlist)
 
         for host <- hosts do
@@ -73,11 +74,11 @@ defmodule Bonfire.Fasp.Dance.FaspDanceTest do
   end
 
   defp peers(role) do
-    repo().all(from(p in Peer, where: p.role == ^role, order_by: [asc: p.inserted_at]))
-    |> Enum.map(&Peer.to_fasp/1)
+    Helpers.rows(role) |> Enum.map(&Peer.to_fasp/1)
   end
 
-  defp peer!(%Fasp.Peer{local_id: local_id}), do: Adapter.get_peer_by_local_id(local_id)
+  defp peer!(%Fasp.Peer{local_id: local_id, role: role}),
+    do: Adapter.get_peer_by_local_id(local_id, role)
 
   describe "A registers with B as its FASP" do
     test "registered by host-meta and an AP-signed POST, then a signed provider_info", context do
@@ -164,15 +165,10 @@ defmodule Bonfire.Fasp.Dance.FaspDanceTest do
 
       assert b_client_row.local_id == b_client.local_id
 
-      # four distinct ids, crossing over between the instances
-      ids = [
-        a_client.local_id,
-        a_provider_row.local_id,
-        b_client_row.local_id,
-        b_provider_row.local_id
-      ]
-
-      assert ids == Enum.uniq(ids)
+      # on each instance both rows of the other server share its AP Peer's id (the two sides are told apart by the role), and the ids cross over between the instances
+      assert a_client.local_id == a_provider_row.local_id
+      assert b_client_row.local_id == b_provider_row.local_id
+      refute a_client.local_id == b_client_row.local_id
       assert a_provider_row.local_id == b_client_row.remote_id
       assert a_provider_row.remote_id == b_client_row.local_id
       assert b_provider_row.local_id == a_client.remote_id

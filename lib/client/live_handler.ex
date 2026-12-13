@@ -64,14 +64,19 @@ defmodule Bonfire.Fasp.Client.LiveHandler do
   def handle_event("add", %{"host" => host}, socket) do
     host = String.trim(host)
 
-    result =
+    {result, socket} =
       if host == "" do
-        {:error, l("Enter the host of a FASP.")}
+        {{:error, l("Enter the host of a FASP.")}, socket}
       else
         case Bonfire.Fasp.Client.add_provider(host, opts(socket)) do
-          {:ok, %Fasp.Peer{base_url: base_url}} -> {:ok, URI.parse(base_url).host || host}
-          {:manual_required, url} -> {:manual, url}
-          {:error, reason} -> {:error, Messages.error(reason)}
+          {:ok, %Fasp.Peer{base_url: base_url, local_id: local_id}} ->
+            {{:ok, URI.parse(base_url).host || host}, show_offered(socket, local_id)}
+
+          {:manual_required, url} ->
+            {{:manual, url}, socket}
+
+          {:error, reason} ->
+            {{:error, Messages.error(reason)}, socket}
         end
       end
 
@@ -96,6 +101,17 @@ defmodule Bonfire.Fasp.Client.LiveHandler do
 
       {:error, reason} ->
         {:noreply, assign_flash(socket, :error, Messages.error(reason))}
+    end
+  end
+
+  @doc "Lists the capabilities a FASP offers, with their toggles (all off until turned on), as `\"Manage capabilities\"` does. Used right after a registration; a FASP that does not answer just shows no list, and the button still works."
+  def show_offered(socket, local_id) do
+    case Bonfire.Fasp.Client.offered_capabilities(local_id, opts(socket)) do
+      {:ok, capabilities} ->
+        assign(socket, offered: Map.put(socket.assigns.offered, local_id, capabilities))
+
+      _ ->
+        socket
     end
   end
 

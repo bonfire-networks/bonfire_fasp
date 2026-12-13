@@ -55,7 +55,7 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
              )
   end
 
-  defp peer!(%Fasp.Peer{local_id: local_id}), do: Adapter.get_peer_by_local_id(local_id)
+  defp peer!(%Fasp.Peer{local_id: local_id}), do: Adapter.get_peer_by_local_id(local_id, :client)
 
   @tag mode: "automatic"
   test "open registration, provider_info, activating and deactivating callback, revoking", %{
@@ -121,7 +121,7 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
     assert %{"return_to_server" => return_id} = URI.decode_query(query)
 
     assert %Fasp.Peer{state: :pending_manual, role: :client} =
-             Adapter.get_peer_by_local_id(return_id)
+             Adapter.get_peer_by_local_id(return_id, :client)
 
     # still not accepted before the sign-up
     assert {:manual_required, _} = Client.complete_registration(return_id, @opts)
@@ -158,10 +158,10 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
              Client.complete_registration(return_id, @opts)
 
     assert server_id != ""
-    assert %Fasp.Peer{state: :registered} = Adapter.get_peer_by_local_id(return_id)
+    assert %Fasp.Peer{state: :registered} = Adapter.get_peer_by_local_id(return_id, :client)
 
     assert {:ok, %{"capabilities" => [_ | _]}} =
-             Fasp.Client.ProviderInfo.fetch(Adapter.get_peer_by_local_id(return_id))
+             Fasp.Client.ProviderInfo.fetch(Adapter.get_peer_by_local_id(return_id, :client))
   end
 
   @tag mode: "closed"

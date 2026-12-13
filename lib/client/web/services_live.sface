@@ -25,7 +25,7 @@
               <div :if={peer.state == :registered and registered_count(@peers) >= 2} class="join">
                 <Bonfire.UI.Common.MoveButtonsLive
                   event="Bonfire.Fasp.Client:move_peer"
-                  values={%{peer: peer.local_id}}
+                  values={%{peer: peer.id}}
                   label={host(peer)}
                   first={idx == 0}
                   last={idx == registered_count(@peers) - 1}
@@ -42,11 +42,12 @@
                   :if={peer.state == :registered}
                   data-role="fasp_load_capabilities"
                   type="button"
-                  class="btn btn-sm btn-ghost"
+                  class="btn btn-sm btn-ghost gap-1"
                   phx-click="Bonfire.Fasp.Client:load_capabilities"
-                  phx-value-local_id={peer.local_id}
+                  phx-value-local_id={peer.id}
                 >
-                  {l("Capabilities")}
+                  {l("Manage capabilities")}
+                  <#Icon iconify="ph:caret-down" class="size-4" />
                 </button>
                 <button
                   :if={peer.state == :registered and callback_active?(peer)}
@@ -54,17 +55,17 @@
                   type="button"
                   class="btn btn-sm btn-ghost"
                   phx-click="Bonfire.Fasp.Client:test_callback"
-                  phx-value-local_id={peer.local_id}
+                  phx-value-local_id={peer.id}
                 >
                   {l("Test callback")}
                 </button>
                 <button
-                  :if={peer.state == :registered}
+                  :if={peer.state in [:registered, :unrecognised]}
                   data-role="fasp_revoke"
                   type="button"
                   class="btn btn-sm btn-outline btn-error"
                   phx-click="Bonfire.Fasp.Client:revoke"
-                  phx-value-local_id={peer.local_id}
+                  phx-value-local_id={peer.id}
                   data-confirm={l("Revoke the registration at this FASP?")}
                 >
                   {l("Revoke")}
@@ -72,9 +73,11 @@
               </div>
             </div>
 
-            {#for capability <- Map.get(@offered, peer.local_id, [])}
+            <p :if={state_note(peer)} data-role="fasp_state_note" class="text-sm text-error">{state_note(peer)}</p>
+
+            {#for capability <- Map.get(@offered, peer.id, [])}
               <form data-role="fasp_capability" phx-change="Bonfire.Fasp.Client:toggle_capability">
-                <input type="hidden" name="local_id" value={peer.local_id}>
+                <input type="hidden" name="local_id" value={peer.id}>
                 <input type="hidden" name="capability" value={capability["id"]}>
                 <input type="hidden" name="version" value={capability["version"]}>
                 <input type="hidden" name="enabled" value="false">

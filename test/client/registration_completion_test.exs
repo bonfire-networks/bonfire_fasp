@@ -4,10 +4,8 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
   """
   use Bonfire.Fasp.FeatureCase, async: false
 
-  import Ecto.Query, only: [from: 2]
-
   alias Bonfire.Fasp.Adapter
-  alias Bonfire.Fasp.Peer
+  alias Bonfire.Fasp.Client.PeerProvider
 
   @path "/fasp/client/registration_completion"
   @admin_page "/fasp/services/used"
@@ -40,7 +38,8 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
         end
     end)
 
-    {:manual_required, url} = Fasp.Client.Registration.register("fasp.example.com")
+    {:manual_required, url} =
+      Bonfire.Fasp.Client.add_provider("fasp.example.com", skip_boundary_check: true)
 
     %{"return_to_server" => return_id} =
       url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
@@ -64,9 +63,15 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
     |> assert_path(@admin_page)
     |> assert_has("[role=alert]", text: "did not accept the registration yet")
 
-    assert %Fasp.Peer{state: :pending_manual} = Adapter.get_peer_by_local_id(return_id)
+    assert %Fasp.Peer{state: :pending_manual} = Adapter.get_peer_by_local_id(return_id, :client)
 
     Agent.update(agent, fn _ -> :open end)
+
+    # shared: the page's process answers the mocked call, not the test's
+    Repatch.patch(Fasp.Client.ProviderInfo, :fetch, [mode: :shared], fn _peer ->
+      {:ok,
+       %{"name" => "Test FASP", "capabilities" => [%{"id" => "callback", "version" => "1.0"}]}}
+    end)
 
     admin_conn()
     |> visit("#{@path}?return_id=#{return_id}")
@@ -74,12 +79,14 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
     |> wait_async()
     |> assert_has("[role=alert]", text: "Registered with")
     |> assert_has("[data-role=fasp_provider_entry]", text: "Registered")
+    |> assert_has("[data-role=fasp_capability]", text: "callback 1.0")
+    |> refute_has("[data-role=fasp_capability] input[checked]")
 
     assert %Fasp.Peer{state: :registered, remote_id: "their-id-for-us"} =
-             Adapter.get_peer_by_local_id(return_id)
+             Adapter.get_peer_by_local_id(return_id, :client)
 
     # the same peer row, not a second one
-    assert repo().aggregate(from(p in Peer, where: p.role == :client), :count) == 1
+    assert repo().aggregate(PeerProvider, :count) == 1
   end
 
   test "an unknown id is an error and registers nothing" do
@@ -102,7 +109,7 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
     return_id: return_id
   } do
     Agent.update(agent, fn _ -> :open end)
-    {:ok, _} = Fasp.Client.Registration.complete(Adapter.get_peer_by_local_id(return_id))
+    {:ok, _} = Fasp.Client.Registration.complete(Adapter.get_peer_by_local_id(return_id, :client))
 
     admin_conn()
     |> visit("#{@path}?return_id=#{return_id}")
@@ -123,7 +130,7 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
     |> refute_path(@path)
     |> refute_path(@admin_page)
 
-    assert %Fasp.Peer{state: :pending_manual} = Adapter.get_peer_by_local_id(return_id)
+    assert %Fasp.Peer{state: :pending_manual} = Adapter.get_peer_by_local_id(return_id, :client)
   end
 
   test "a guest is sent away and nothing is sent", %{agent: agent, return_id: return_id} do
@@ -134,6 +141,6 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
     |> refute_path(@path)
     |> refute_path(@admin_page)
 
-    assert %Fasp.Peer{state: :pending_manual} = Adapter.get_peer_by_local_id(return_id)
+    assert %Fasp.Peer{state: :pending_manual} = Adapter.get_peer_by_local_id(return_id, :client)
   end
 end

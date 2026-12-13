@@ -13,6 +13,7 @@ defmodule Bonfire.Fasp.Provider.Registrations do
   alias Bonfire.Common.Types
   alias Bonfire.Fasp.Admin
   alias Bonfire.Fasp.Peer
+  alias Bonfire.Fasp.Provider.PeerClient
 
   @modes [:allowlist, :open, :closed]
 
@@ -78,7 +79,7 @@ defmodule Bonfire.Fasp.Provider.Registrations do
   def list(opts \\ []) do
     with :ok <- Admin.check(opts) do
       {:ok,
-       from(p in Peer, where: p.role == :provider, order_by: [asc: p.inserted_at, asc: p.id])
+       from(p in PeerClient, order_by: [asc: p.inserted_at])
        |> Bonfire.Fasp.repo().all()
        |> Enum.map(&Peer.to_fasp/1)}
     end

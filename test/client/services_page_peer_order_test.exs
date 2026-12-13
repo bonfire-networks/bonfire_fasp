@@ -6,7 +6,7 @@ defmodule Bonfire.Fasp.Client.Web.ServicesPagePeerOrderTest do
 
   alias Bonfire.Fasp.Adapter
   alias Bonfire.Fasp.Client
-  alias Bonfire.Fasp.Peer
+  alias Bonfire.Fasp.Client.PeerProvider
 
   @path "/fasp/services/used"
   @rms %{"id" => "rms", "version" => "0.1"}
@@ -22,7 +22,7 @@ defmodule Bonfire.Fasp.Client.Web.ServicesPagePeerOrderTest do
       Adapter.insert_peer(%Fasp.Peer{
         role: :client,
         base_url: "https://#{host}/fasp",
-        local_id: Fasp.Keys.generate_id(),
+        local_id: "replaced by the id of the AP Peer",
         remote_id: "our-id-at-the-fasp",
         private_key: Fasp.Keys.generate(),
         remote_public_key: {:ed_pub, :ed25519, elem(Fasp.Keys.generate(), 2)},
@@ -34,14 +34,19 @@ defmodule Bonfire.Fasp.Client.Web.ServicesPagePeerOrderTest do
   end
 
   defp registered_at(peer, datetime) do
-    Bonfire.Fasp.repo().get_by!(Peer, local_id: peer.local_id)
+    Bonfire.Fasp.repo().get!(PeerProvider, peer.local_id)
     |> Ecto.Changeset.change(inserted_at: datetime)
     |> Bonfire.Fasp.repo().update!()
 
     peer
   end
 
-  defp order, do: Enum.map(Client.peers_with_capability("rms"), &URI.parse(&1.base_url).host)
+  defp order,
+    do:
+      Enum.map(
+        Client.peers_with_capability("rms"),
+        &URI.parse(Bonfire.Fasp.Peer.base_url(&1)).host
+      )
 
   test "no move buttons with one registered FASP" do
     fasp!("one.example.com")

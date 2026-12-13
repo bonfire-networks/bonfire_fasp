@@ -10,7 +10,7 @@ defmodule Bonfire.Fasp.Client.Web.ServicesLive do
     {LivePlugs, [Bonfire.UI.Me.LivePlugs.LoadCurrentUser, Bonfire.UI.Me.LivePlugs.AdminRequired]}
   )
 
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     {:ok,
      socket
      |> assign(
@@ -31,15 +31,39 @@ defmodule Bonfire.Fasp.Client.Web.ServicesLive do
        offered: %{},
        add_result: nil
      )
-     |> Bonfire.Fasp.Client.LiveHandler.load()}
+     |> Bonfire.Fasp.Client.LiveHandler.load()
+     |> show_just_registered(params)}
   end
+
+  # the registration completion page sends the admin here with `?offered=<local_id>`
+  defp show_just_registered(socket, %{"offered" => local_id}) when is_binary(local_id) do
+    if connected?(socket) and socket.assigns.authorized do
+      Bonfire.Fasp.Client.LiveHandler.show_offered(socket, local_id)
+    else
+      socket
+    end
+  end
+
+  defp show_just_registered(socket, _params), do: socket
 
   def state_label(:registered), do: l("Registered")
   def state_label(:pending_manual), do: l("Waiting for the sign-up")
   def state_label(:revoked), do: l("Revoked")
+  def state_label(:unrecognised), do: l("Not recognised")
   def state_label(_), do: l("Unknown")
 
-  def host(%{base_url: base_url}), do: URI.parse(base_url).host || base_url
+  # why a FASP is in a state that needs the admin's attention, if it is
+  def state_note(%{state: :unrecognised}),
+    do: Bonfire.Fasp.Client.Web.Messages.error({:unsigned_response, 401})
+
+  def state_note(_), do: nil
+
+  def host(peer) do
+    case Bonfire.Fasp.Peer.base_url(peer) do
+      base_url when is_binary(base_url) -> URI.parse(base_url).host || base_url
+      _ -> ""
+    end
+  end
 
   def registered_count(peers), do: Enum.count(peers, &(&1.state == :registered))
 

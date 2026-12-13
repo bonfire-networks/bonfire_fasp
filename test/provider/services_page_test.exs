@@ -6,7 +6,6 @@ defmodule Bonfire.Fasp.Provider.Web.ServicesPageTest do
 
   alias Bonfire.Common.Extend
   alias Bonfire.Fasp.Adapter
-  alias Bonfire.Fasp.Peer
   alias Bonfire.Fasp.Provider
   alias Bonfire.Fasp.Provider.Registrations
 
@@ -169,19 +168,17 @@ defmodule Bonfire.Fasp.Provider.Web.ServicesPageTest do
   test "while on, an admin sees the instances registered with us" do
     Helpers.provider!(true)
     Helpers.registration_mode!(:open)
-    %URI{host: host, port: port} = URI.parse(URIs.base_url())
-    Process.put(:ssrf_allow_hosts, ["#{host}:#{port}"])
-    Bonfire.Fasp.TestHost.mock()
-    {:ok, _client} = Fasp.Client.Registration.register(URIs.base_url())
+    host = Helpers.self_as_fasp!()
+    {:ok, _client} = Bonfire.Fasp.Client.add_provider(host, skip_boundary_check: true)
     Helpers.registration_mode!(:allowlist)
 
     admin_conn()
     |> visit(@path)
     |> wait_async()
-    |> assert_has("[data-role=fasp_client_entry]", text: Adapter.base_url(:client))
+    |> assert_has("[data-role=fasp_client_entry]", text: "https://client.local/fasp/client")
     |> assert_has("#{@mode_input}[value=allowlist][checked]")
     |> refute_has("#{@mode_input}[value=open][checked]")
 
-    assert Bonfire.Common.Config.repo().all(Peer) != []
+    assert Bonfire.Common.Config.repo().all(Bonfire.Fasp.Provider.PeerClient) != []
   end
 end

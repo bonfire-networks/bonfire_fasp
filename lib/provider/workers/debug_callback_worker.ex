@@ -12,7 +12,7 @@ defmodule Bonfire.Fasp.Provider.Workers.DebugCallbackWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"local_id" => local_id} = args}) do
-    case Adapter.get_peer_by_local_id(local_id) do
+    case Adapter.get_peer_by_local_id(local_id, :provider) do
       %Fasp.Peer{role: :provider, state: :registered} = peer ->
         if DebugCallback.active?(peer),
           do: call_back(peer, args["body"]),

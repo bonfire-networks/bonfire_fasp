@@ -23,8 +23,8 @@ defmodule Bonfire.Fasp.DebugCallback do
   @doc "The capability as it is listed in `provider_info` and stored on a peer."
   def capability, do: %{"id" => @id, "version" => @version}
 
-  @doc "Whether the peer has the capability active."
-  def active?(%Fasp.Peer{capabilities: capabilities}),
+  @doc "Whether the peer (a `Fasp.Peer`, or a stored row of `Bonfire.Fasp.Client.PeerProvider` or `Bonfire.Fasp.Provider.PeerClient`) has the capability active."
+  def active?(%{capabilities: capabilities}),
     do: Enum.any?(capabilities, &(&1["id"] == @id))
 
   @doc "The body of a call: `{:ok, nil}` when empty, `{:ok, map}` for a JSON object, `:error` for anything else."

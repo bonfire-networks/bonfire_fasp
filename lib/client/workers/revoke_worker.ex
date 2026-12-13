@@ -11,7 +11,7 @@ defmodule Bonfire.Fasp.Client.Workers.RevokeWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"local_id" => local_id}} = job) do
-    case Adapter.get_peer_by_local_id(local_id) do
+    case Adapter.get_peer_by_local_id(local_id, :client) do
       nil -> {:cancel, :not_found}
       peer -> revoke(peer, job)
     end

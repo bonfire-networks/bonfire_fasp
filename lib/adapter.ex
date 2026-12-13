@@ -1,6 +1,6 @@
 defmodule Bonfire.Fasp.Adapter do
   @moduledoc """
-  The `Fasp.Adapter` of Bonfire: peers live in `bonfire_fasp_peer` (`Bonfire.Fasp.Peer`), the instance data comes from Bonfire's config.
+  The `Fasp.Adapter` of Bonfire: registrations live in two mixins on the AP Peer of the server (`Bonfire.Fasp.Client.PeerProvider` for the FASPs we use, `Bonfire.Fasp.Provider.PeerClient` for the servers using us; `Bonfire.Fasp.Peer` converts them to the `Fasp.Peer` struct), the instance data comes from Bonfire's config.
 
   Set by `config :fasp_ex, adapter: Bonfire.Fasp.Adapter`. Who may register with us as their FASP is the instance setting `[:bonfire_fasp, :provider_registration]` (default `:closed` from the config, and only consulted while the provider is on): `:allowlist` accepts a server whose `baseUrl` host is in the instance-wide allow-list (the archipelago) and whose request carries an ActivityPub HTTP signature by an actor of that host (`Bonfire.Fasp.Provider.RegistrationSignature`), `:open` anyone (signed or not), `:closed` nobody. Anything else counts as `:closed`. Without a `baseUrl` (as for `host-meta.json`) `:allowlist` is `:closed`, which does not stop the base URL link from being advertised.
   """
@@ -17,28 +17,55 @@ defmodule Bonfire.Fasp.Adapter do
   alias Bonfire.Fasp.Provider.RegistrationSignature
 
   @impl true
-  def get_peer_by_local_id(local_id) when is_binary(local_id) do
-    case repo().get_by(Peer, local_id: local_id) do
+  def get_peer_by_local_id(local_id, role) do
+    case Peer.get(local_id, role) do
       nil -> nil
       row -> Peer.to_fasp(row)
     end
   end
 
-  def get_peer_by_local_id(_), do: nil
+  @doc """
+  Stores a registration for the server at the peer's `base_url`: the row of the side the role names, whose id is the id of the AP Peer of that host (made when it is new), which is also the `local_id` of the stored peer. The `local_id` of the struct given is not used, the stored peer has the Peer's id.
 
+  Registering again at the same host and side replaces the row (same id, new keys, state and capabilities, new insert time): one row for each server and side. A pending sign-up that replaces a working registration breaks it until the admin completes it. `{:error, _}` for a URL on this instance's own host, or one that has no host.
+  """
   @impl true
-  def insert_peer(%Fasp.Peer{} = peer) do
-    with {:ok, row} <- %Peer{} |> Peer.changeset(Peer.attrs(peer)) |> repo().insert() do
-      Bonfire.Fasp.Client.forget_cached(row.local_id)
+  def insert_peer(%Fasp.Peer{role: role, base_url: base_url} = peer) do
+    with {:ok, %{id: id}} <- Peer.ap_peer(base_url),
+         {:ok, row} <-
+           Peer.schema_for(role)
+           |> struct()
+           |> Peer.changeset(
+             peer
+             |> Peer.attrs()
+             |> Peer.follow_actor_key(base_url)
+             |> Map.put(:id, id)
+           )
+           |> repo().insert(
+             on_conflict:
+               {:replace,
+                [
+                  :base_path,
+                  :remote_id,
+                  :remote_public_key,
+                  :capabilities,
+                  :state,
+                  :inserted_at,
+                  :updated_at
+                ]},
+             conflict_target: :id,
+             returning: true
+           ) do
+      Bonfire.Fasp.Client.forget_cached(Peer.local_id(row))
       {:ok, Peer.to_fasp(row)}
     end
   end
 
   @impl true
-  def update_peer(%Fasp.Peer{local_id: local_id}, attrs) do
-    with %Peer{} = row <- repo().get_by(Peer, local_id: local_id),
+  def update_peer(%Fasp.Peer{role: role, local_id: local_id}, attrs) do
+    with %{} = row <- Peer.get(local_id, role),
          {:ok, row} <- row |> Peer.changeset(Peer.attrs(attrs)) |> repo().update() do
-      Bonfire.Fasp.Client.forget_cached(row.local_id)
+      Bonfire.Fasp.Client.forget_cached(Peer.local_id(row))
       {:ok, Peer.to_fasp(row)}
     else
       nil -> {:error, :not_found}
@@ -46,9 +73,22 @@ defmodule Bonfire.Fasp.Adapter do
     end
   end
 
+  @doc "Our key for a registration: the derived key of the service actor, see `Bonfire.Fasp.Peer.private_key/0`."
   @impl true
-  def base_url(:client), do: URIs.base_url() <> "/fasp/client"
-  def base_url(:provider), do: URIs.base_url() <> "/fasp/provider"
+  def private_key, do: Peer.private_key()
+
+  @doc """
+  Our base URL for the role (`/fasp/client` or `/fasp/provider` on this instance's base URL).
+
+  The config key `[:bonfire_fasp, :base_urls]`, a map of role to URL, overrides it for a role. It is for tests that make this instance register with itself: a FASP on this instance's own host is refused (see `insert_peer/1`), so the pretend FASP and the pretend client get other hosts. Leave it unset in production.
+  """
+  @impl true
+  def base_url(role) when role in [:client, :provider] do
+    case Config.get([:bonfire_fasp, :base_urls], %{}) do
+      %{^role => url} when is_binary(url) -> url
+      _ -> URIs.base_url() <> "/fasp/#{role}"
+    end
+  end
 
   @impl true
   def provider_info do

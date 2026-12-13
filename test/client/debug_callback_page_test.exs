@@ -26,19 +26,20 @@ defmodule Bonfire.Fasp.Client.Web.DebugCallbackPageTest do
     DebugCallback.clear(:client)
     DebugCallback.clear(:provider)
 
-    %URI{host: host, port: port} = URI.parse(URIs.base_url())
-    Process.put(:ssrf_allow_hosts, ["#{host}:#{port}"])
-    Bonfire.Fasp.TestHost.mock()
+    host = Helpers.self_as_fasp!()
 
-    {:ok, peer} = Fasp.Client.Registration.register(URIs.base_url())
+    {:ok, peer} = Client.add_provider(host, @skip)
     {:ok, peer: peer}
   end
 
   # a callback of the FASP, signed as the FASP signs it, played through the endpoint
   defp fasp_calls_back(peer, body) do
-    %Fasp.Peer{private_key: key, remote_id: keyid} = Adapter.get_peer_by_local_id(peer.remote_id)
+    %Fasp.Peer{private_key: key, remote_id: keyid} =
+      Adapter.get_peer_by_local_id(peer.remote_id, :provider)
+
     path = "/fasp/client/debug/v0/callback/responses"
-    headers = Bonfire.Fasp.SignedRequest.headers(:post, URIs.base_url() <> path, body, key, keyid)
+    url = Adapter.base_url(:client) <> "/debug/v0/callback/responses"
+    headers = Bonfire.Fasp.SignedRequest.headers(:post, url, body, key, keyid)
     conn = Enum.reduce(headers, build_conn(), fn {k, v}, conn -> put_req_header(conn, k, v) end)
 
     assert dispatch(conn, @endpoint, :post, path, body) |> response(201)

@@ -31,6 +31,27 @@ defmodule Bonfire.Fasp.Helpers do
     :ok
   end
 
+  @doc """
+  Makes this instance its own pretend FASP for the process, over mocked HTTP (`Bonfire.Fasp.TestHost`): a FASP on this instance's own host is refused, so the pretend FASP is `https://fasp.local` and the pretend client of it is `https://client.local`, through the config key the adapter reads for its base URLs. Returns the host to register with (`"https://fasp.local"`).
+  """
+  def self_as_fasp! do
+    Process.put([:bonfire_fasp, :base_urls], %{
+      client: "https://client.local/fasp/client",
+      provider: "https://fasp.local/fasp/provider"
+    })
+
+    Process.put(:ssrf_allow_hosts, ["fasp.local:443", "client.local:443"])
+    Bonfire.Fasp.TestHost.mock()
+    "https://fasp.local"
+  end
+
+  @doc "The stored registration rows of a role (`:client`: FASPs we use, `:provider`: servers using us), oldest first."
+  def rows(role) do
+    import Ecto.Query, only: [from: 2]
+    module = Bonfire.Fasp.Peer.schema_for(role)
+    Bonfire.Common.Config.repo().all(from(p in module, order_by: [asc: p.inserted_at]))
+  end
+
   @doc "Sets who may register with us as their FASP: `:allowlist`, `:open` or `:closed`."
   def registration_mode!(mode) do
     Settings.put([:bonfire_fasp, :provider_registration], mode,

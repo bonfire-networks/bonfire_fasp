@@ -9,9 +9,12 @@ defmodule Bonfire.Fasp.Client.RegistrationSignatureTest do
   alias Bonfire.Fasp.Client.RegistrationSignature
   alias Bonfire.Fasp.Provider.RegistrationSignature, as: ProviderSignature
 
+  # a made-up FASP host: registering at this instance's own host is refused when the FASP is stored (its AP Peer is the host's)
+  @fasp_host "https://fasp.local"
+
   setup do
     %URI{host: host, port: port} = uri = URI.parse(URIs.base_url())
-    Process.put(:ssrf_allow_hosts, ["#{host}:#{port}"])
+    Process.put(:ssrf_allow_hosts, ["#{host}:#{port}", "fasp.local:443"])
 
     on_exit(fn ->
       ActivityPub.Instances.delete_host_cache(
@@ -114,7 +117,7 @@ defmodule Bonfire.Fasp.Client.RegistrationSignatureTest do
   end
 
   describe "through the client context" do
-    test "adding a FASP sends a registration the provider check accepts", %{uri: uri} do
+    test "adding a FASP sends a registration the provider check accepts" do
       test = self()
 
       Tesla.Mock.mock(fn
@@ -127,16 +130,15 @@ defmodule Bonfire.Fasp.Client.RegistrationSignatureTest do
       end)
 
       assert {:error, :closed} =
-               Bonfire.Fasp.Client.add_provider(URIs.base_url(), skip_boundary_check: true)
+               Bonfire.Fasp.Client.add_provider(@fasp_host, skip_boundary_check: true)
 
       assert_received {:registration_request, env}
       assert Tesla.get_header(env, "signature") =~ "keyId="
-      assert ProviderSignature.signed_by?(received(env, uri), URIs.base_url())
+      # played back to the FASP's host, the host the request was signed for
+      assert ProviderSignature.signed_by?(received(env, URI.parse(env.url)), URIs.base_url())
     end
 
-    test "completing a manual sign-up sends a registration the provider check accepts", %{
-      uri: uri
-    } do
+    test "completing a manual sign-up sends a registration the provider check accepts" do
       test = self()
 
       Tesla.Mock.mock(fn
@@ -152,7 +154,7 @@ defmodule Bonfire.Fasp.Client.RegistrationSignatureTest do
       end)
 
       assert {:manual_required, url} =
-               Bonfire.Fasp.Client.add_provider(URIs.base_url(), skip_boundary_check: true)
+               Bonfire.Fasp.Client.add_provider(@fasp_host, skip_boundary_check: true)
 
       assert_received {:registration_request, _first}
 
@@ -163,13 +165,13 @@ defmodule Bonfire.Fasp.Client.RegistrationSignatureTest do
                Bonfire.Fasp.Client.complete_registration(return_id, skip_boundary_check: true)
 
       assert_received {:registration_request, env}
-      assert ProviderSignature.signed_by?(received(env, uri), URIs.base_url())
+      assert ProviderSignature.signed_by?(received(env, URI.parse(env.url)), URIs.base_url())
     end
 
     defp host_meta do
       Tesla.Mock.json(%{
         "links" => [
-          %{"rel" => "https://fasp.dev/ns#baseUrl", "href" => URIs.base_url() <> "/fasp/provider"}
+          %{"rel" => "https://fasp.dev/ns#baseUrl", "href" => @fasp_host <> "/fasp/provider"}
         ]
       })
     end

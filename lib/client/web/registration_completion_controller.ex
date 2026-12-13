@@ -12,13 +12,13 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionController do
     case Bonfire.Fasp.Client.complete_registration(params["return_id"],
            current_user: current_user(conn)
          ) do
-      {:ok, %Fasp.Peer{base_url: base_url}} ->
+      {:ok, %Fasp.Peer{base_url: base_url, local_id: local_id}} ->
         conn
         |> assign_flash(
           :info,
           l("Registered with %{host}.", host: URI.parse(base_url).host || base_url)
         )
-        |> redirect_to(@page_path)
+        |> redirect_to("#{@page_path}?#{URI.encode_query(%{"offered" => local_id})}")
 
       {:manual_required, _url} ->
         conn
