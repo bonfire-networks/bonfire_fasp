@@ -1,13 +1,13 @@
 defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
   @moduledoc """
-  `GET /fasp/client/registration_completion?return_id=`: where a FASP sends the admin back after a manual sign-up. It finds the pending registration by the `return_to_server` id and sends the registration again.
+  `GET /fasp/client/registration/completion?return_id=`: where a FASP sends the admin back after a manual sign-up. It finds the pending registration by the `return_id` of the sign-up link and sends the registration again.
   """
   use Bonfire.Fasp.FeatureCase, async: false
 
   alias Bonfire.Fasp.Adapter
   alias Bonfire.Fasp.Client.PeerProvider
 
-  @path "/fasp/client/registration_completion"
+  @path "/fasp/client/registration/completion"
   @admin_page "/fasp/services/used"
 
   defp repo, do: Bonfire.Common.Config.repo()
@@ -41,7 +41,7 @@ defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionTest do
     {:manual_required, url} =
       Bonfire.Fasp.Client.add_provider("fasp.example.com", skip_boundary_check: true)
 
-    %{"return_to_server" => return_id} =
+    %{"return_id" => return_id} =
       url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     {:ok, agent: agent, return_id: return_id}

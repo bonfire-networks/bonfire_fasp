@@ -1,6 +1,6 @@
 defmodule Bonfire.Fasp.Client.Web.RegistrationCompletionController do
   @moduledoc """
-  `GET /fasp/client/registration_completion?return_id=`: where a FASP sends the admin back after a manual sign-up. `return_id` is the `return_to_server` id of the link we gave out; `Bonfire.Fasp.Client.complete_registration/2` sends that registration again. The answer is a message on the "Services we use" page. The route is behind `:admin_required`.
+  `GET /fasp/client/registration/completion?return_id=`: where a FASP sends the admin back after a manual sign-up. `return_id` is the id the sign-up link we gave out carries; `Bonfire.Fasp.Client.complete_registration/2` sends that registration again. The answer is a message on the "Services we use" page. The route is behind `:admin_required`.
   """
   use Bonfire.UI.Common.Web, :controller
 

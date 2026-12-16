@@ -126,7 +126,7 @@ defmodule Bonfire.Fasp.DerivedKeyTest do
 
     assert_received {:public_key, first}
 
-    %{"return_to_server" => return_id} =
+    %{"return_id" => return_id} =
       url |> URI.parse() |> Map.get(:query) |> URI.decode_query()
 
     Process.put(:completed?, true)

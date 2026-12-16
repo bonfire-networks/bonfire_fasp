@@ -115,7 +115,7 @@ defmodule Bonfire.Fasp.Client.Web.ServicesPageTest do
       |> wait_async()
       |> fill_in("FASP host", with: @manual_host)
       |> click_button("Add FASP")
-      |> assert_has("a[data-role=fasp_signup_link][href^='#{@manual_signup}?return_to_server=']")
+      |> assert_has("a[data-role=fasp_signup_link][href^='#{@manual_signup}?return_id=']")
       |> assert_has("[data-role=fasp_our_base_url]", text: Adapter.base_url(:client))
       |> assert_has("[data-role=fasp_provider_entry]", text: "Waiting for the sign-up")
       |> fill_in("FASP host", with: @manual_host)

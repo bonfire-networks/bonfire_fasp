@@ -158,7 +158,7 @@ defmodule Bonfire.Fasp.Client.RegistrationSignatureTest do
 
       assert_received {:registration_request, _first}
 
-      %{"return_to_server" => return_id} =
+      %{"return_id" => return_id} =
         url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
       assert {:manual_required, _} =

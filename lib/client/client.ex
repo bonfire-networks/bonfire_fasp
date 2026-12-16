@@ -212,7 +212,7 @@ defmodule Bonfire.Fasp.Client do
     end
   end
 
-  @doc "Sends the registration of the pending peer that `return_id` (the `return_to_server` id) names again. `{:error, :not_found}` when no pending peer of ours has that id."
+  @doc "Sends the registration of the pending peer that `return_id` (the id the sign-up link carries) names again. `{:error, :not_found}` when no pending peer of ours has that id."
   def complete_registration(return_id, opts \\ []) do
     with :ok <- Admin.check(opts) do
       case Adapter.get_peer_by_local_id(return_id, :client) do
@@ -341,9 +341,9 @@ defmodule Bonfire.Fasp.Client do
     do: Enum.any?(capabilities || [], &(&1["id"] == id))
 
   # TODO: not needed since a registration replaces the row of the same server (`Bonfire.Fasp.Adapter.insert_peer/1`), so there is only one pending entry for a FASP. Remove once that is confirmed in use.
-  # the `return_to_server` id of the sign-up link names the peer just stored; older pending entries of the same FASP go
+  # the `return_id` of the sign-up link names the peer just stored; older pending entries of the same FASP go
   # defp drop_older_pending(url) do
-  #   with %{"return_to_server" => return_id} <-
+  #   with %{"return_id" => return_id} <-
   #          url |> URI.parse() |> Map.get(:query) |> to_string() |> URI.decode_query(),
   #        %Peer{base_url: base_url} <- Bonfire.Fasp.repo().get_by(Peer, local_id: return_id) do
   #     Bonfire.Fasp.repo().delete_all(

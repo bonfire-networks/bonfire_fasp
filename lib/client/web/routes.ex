@@ -11,7 +11,7 @@ defmodule Bonfire.Fasp.Client.Web.Routes do
         pipe_through(:admin_required)
 
         live("/services/used", ServicesLive)
-        get("/client/registration_completion", RegistrationCompletionController, :show)
+        get("/client/registration/completion", RegistrationCompletionController, :show)
       end
     end
   end

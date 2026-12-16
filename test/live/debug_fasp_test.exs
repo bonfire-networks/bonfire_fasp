@@ -118,7 +118,7 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
     assert {:manual_required, signup_url} = Client.add_provider(url, @opts)
 
     assert %URI{path: "/registration/new", query: query} = URI.parse(signup_url)
-    assert %{"return_to_server" => return_id} = URI.decode_query(query)
+    assert %{"return_id" => return_id} = URI.decode_query(query)
 
     assert %Fasp.Peer{state: :pending_manual, role: :client} =
              Adapter.get_peer_by_local_id(return_id, :client)
@@ -126,7 +126,7 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
     # still not accepted before the sign-up
     assert {:manual_required, _} = Client.complete_registration(return_id, @opts)
 
-    # the sign-up form of the provider, with the cookie that keeps `return_to_server`
+    # the sign-up form of the provider, with the cookie that keeps `return_id`
     assert %{status: 200} = page = Req.get!(signup_url, redirect: false, retry: false)
 
     cookie =
@@ -139,10 +139,10 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
     signup =
       Req.post!(url <> "/registration",
         form: [
-          "registration[email]": "bonfire@example.com",
-          "registration[base_url]": client_base_url,
-          "registration[password]": password,
-          "registration[password_confirmation]": password
+          "manual_registration[email]": "bonfire@example.com",
+          "manual_registration[base_url]": client_base_url,
+          "manual_registration[password]": password,
+          "manual_registration[password_confirmation]": password
         ],
         headers: [{"cookie", cookie}],
         redirect: false,
@@ -152,7 +152,7 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
     # the provider sends the admin back to the base URL we gave it, with our id
     assert signup.status == 302
     assert [location] = Req.Response.get_header(signup, "location")
-    assert location == "#{client_base_url}/registration_completion?return_id=#{return_id}"
+    assert location == "#{client_base_url}/registration/completion?return_id=#{return_id}"
 
     assert {:ok, %Fasp.Peer{state: :registered, local_id: ^return_id, remote_id: server_id}} =
              Client.complete_registration(return_id, @opts)
