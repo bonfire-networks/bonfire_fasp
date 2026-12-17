@@ -75,6 +75,33 @@
 
             <p :if={state_note(peer)} data-role="fasp_state_note" class="text-sm text-error">{state_note(peer)}</p>
 
+            <div
+              :if={@info |> Map.get(peer.id, %{}) != %{}}
+              data-role="fasp_provider_info"
+              class="flex flex-col gap-1 text-sm"
+            >
+              <span :if={@info[peer.id]["name"]} class="font-medium">{@info[peer.id]["name"]}</span>
+              <div
+                :if={is_list(@info[peer.id]["privacyPolicy"]) and @info[peer.id]["privacyPolicy"] != []}
+                data-role="fasp_privacy_policy"
+                class="flex flex-wrap gap-2"
+              >
+                <span>{l("Privacy policy")}</span>
+                {#for policy <- @info[peer.id]["privacyPolicy"], is_map(policy), web_url?(policy["url"])}
+                  <a href={policy["url"]} target="_blank" rel="noopener noreferrer" class="link">{policy["language"] || policy["url"]}</a>
+                {/for}
+              </div>
+              <div :if={web_url?(@info[peer.id]["signInUrl"])} data-role="fasp_sign_in_url">
+                <a href={@info[peer.id]["signInUrl"]} target="_blank" rel="noopener noreferrer" class="link">{l("Sign in at the provider")}</a>
+              </div>
+              <div :if={is_binary(@info[peer.id]["contactEmail"])} data-role="fasp_contact_email">
+                {l("Contact")}: {@info[peer.id]["contactEmail"]}
+              </div>
+              <div :if={is_binary(@info[peer.id]["fediverseAccount"])} data-role="fasp_fediverse_account">
+                {l("Fediverse account")}: {@info[peer.id]["fediverseAccount"]}
+              </div>
+            </div>
+
             {#for capability <- Map.get(@offered, peer.id, [])}
               <form data-role="fasp_capability" phx-change="Bonfire.Fasp.Client:toggle_capability">
                 <input type="hidden" name="local_id" value={peer.id}>
@@ -92,6 +119,18 @@
                   <span class="text-sm">{capability["id"]} {capability["version"]}</span>
                 </label>
               </form>
+              <dl
+                :if={@details |> Map.get(peer.id, %{}) |> Map.get(capability["id"], []) != []}
+                data-role="fasp_capability_details"
+                class="ml-12 text-xs text-base-content/70 flex flex-col gap-1"
+              >
+                {#for {key, values} <- @details |> Map.get(peer.id, %{}) |> Map.get(capability["id"], [])}
+                  <div class="flex gap-2">
+                    <dt class="font-medium">{detail_label(key)}</dt>
+                    <dd>{Enum.join(values, ", ")}</dd>
+                  </div>
+                {/for}
+              </dl>
             {/for}
           </li>
         {/for}

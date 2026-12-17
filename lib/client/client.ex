@@ -238,13 +238,14 @@ defmodule Bonfire.Fasp.Client do
     end
   end
 
-  @doc "The capabilities a FASP offers now (`Fasp.Client.ProviderInfo.fetch/1`, a call to the FASP), as `%{\"id\" => _, \"version\" => _}` maps. When the FASP answers 401 (`{:error, {:unsigned_response, 401}}`) it has no record of us: the peer is marked with `mark_unrecognised/1` and the error is returned. Only a `:registered` peer is asked; any other gives `{:error, :not_found}`."
+  @doc "The capabilities a FASP offers now (`Fasp.Client.ProviderInfo.fetch/1`, a call to the FASP) and the rest of what it says about itself, as `{:ok, capabilities, info}`: the capabilities are `%{\"id\" => _, \"version\" => _}` maps, `info` has the keys of the provider info that were sent among `\"name\"`, `\"privacyPolicy\"`, `\"signInUrl\"`, `\"contactEmail\"` and `\"fediverseAccount\"`, as sent (not checked, so show them escaped and only link `http` and `https` URLs). When the FASP answers 401 (`{:error, {:unsigned_response, 401}}`) it has no record of us: the peer is marked with `mark_unrecognised/1` and the error is returned. Only a `:registered` peer is asked; any other gives `{:error, :not_found}`."
   def offered_capabilities(local_id, opts \\ []) do
     with :ok <- Admin.check(opts),
          %Fasp.Peer{role: :client, state: :registered} = peer <-
            Adapter.get_peer_by_local_id(local_id, :client) || {:error, :not_found},
          {:ok, info} <- Fasp.Client.ProviderInfo.fetch(peer) do
-      {:ok, info |> Map.get("capabilities", []) |> Enum.map(&Map.take(&1, ["id", "version"]))}
+      {:ok, info |> Map.get("capabilities", []) |> Enum.map(&Map.take(&1, ["id", "version"])),
+       Map.take(info, ["name", "privacyPolicy", "signInUrl", "contactEmail", "fediverseAccount"])}
     else
       {:error, {:unsigned_response, 401}} = error ->
         mark_unrecognised(%PeerProvider{id: local_id})
@@ -255,6 +256,36 @@ defmodule Bonfire.Fasp.Client do
 
       _ ->
         {:error, :not_found}
+    end
+  end
+
+  @doc """
+  What the capability `id` of a registered FASP offers, as `{:ok, [{key, [string]}]}` (`Fasp.Client.Capabilities.details/2`: for `rms` the content types, representations and CSP hosts of its features), asked before the capability is enabled. Only a `:registered` FASP is asked; any other, or an unknown `local_id`, gives `{:error, :not_found}`.
+
+  It is cached per FASP and capability (`cached_capability_call/3` explains the limits), as a second entry for the endpoint `Bonfire.Files.Fasp` caches under `:features`: one more signed request per FASP per hour. Any failure gives `{:error, :unavailable}`, the reason is not kept, and a capability with no module in `config :fasp_ex, capabilities: %{}` always gives it.
+
+  A provider may refuse the request until the capability is enabled, so its 401 is an error here, and does not mark the FASP as unrecognised: the provider info of the same click (`offered_capabilities/2`) is what detects a lost registration.
+  """
+  def capability_details(local_id, id, opts \\ []) when is_binary(id) do
+    with :ok <- Admin.check(opts) do
+      case Peer.get(local_id, :client) do
+        %PeerProvider{state: :registered} = row ->
+          case cached_capability_call(row, {:details, id}, &capability_details_call(&1, id)) do
+            nil -> {:error, :unavailable}
+            details -> {:ok, details}
+          end
+
+        _ ->
+          {:error, :not_found}
+      end
+    end
+  end
+
+  # a 401 in this shape is not seen by `cached_capability_call/3` as a lost registration
+  defp capability_details_call(peer, id) do
+    case Fasp.Client.Capabilities.details(peer, id) do
+      {:error, {:unsigned_response, 401}} -> {:error, {:refused, 401}}
+      other -> other
     end
   end
 
@@ -306,7 +337,7 @@ defmodule Bonfire.Fasp.Client do
            ) do
         %PeerProvider{} = row ->
           case offered_capabilities(row.id, opts) do
-            {:ok, offered} -> {:ok, Peer.to_fasp(row), offered}
+            {:ok, offered, _info} -> {:ok, Peer.to_fasp(row), offered}
             {:error, {:unsigned_response, 401}} -> register_and_offer(host, opts)
             other -> other
           end
@@ -319,7 +350,7 @@ defmodule Bonfire.Fasp.Client do
 
   defp register_and_offer(host, opts) do
     with {:ok, %Fasp.Peer{} = peer} <- add_provider(host, opts),
-         {:ok, offered} <- offered_capabilities(peer.local_id, opts) do
+         {:ok, offered, _info} <- offered_capabilities(peer.local_id, opts) do
       {:ok, peer, offered}
     end
   end

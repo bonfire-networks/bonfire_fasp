@@ -12,6 +12,11 @@ defmodule Bonfire.Fasp.Dance.FaspDanceTest do
 
   import Bonfire.Common.Config, only: [repo: 0]
   import Ecto.Query, only: [from: 2]
+  # A's services page, visited in this process, which calls B over HTTP
+  import PhoenixTest
+  import Bonfire.UI.Common.Testing.Helpers, only: [conn: 1, fake_account!: 0, fake_admin!: 1]
+
+  @endpoint Application.compile_env!(:bonfire, :endpoint_module)
 
   alias Bonfire.Common.TestInstanceRepo
   alias Bonfire.Common.URIs
@@ -105,8 +110,15 @@ defmodule Bonfire.Fasp.Dance.FaspDanceTest do
 
       assert is_binary(name) and name != ""
 
-      assert {:ok, [%{"id" => "callback", "version" => "0.1"}]} =
+      assert {:ok, [%{"id" => "callback", "version" => "0.1"}], info} =
                Client.offered_capabilities(peer.local_id, @opts)
+
+      # B's own provider info reaches A
+      assert info["name"] == on_instance(:b, fn -> Adapter.provider_info()["name"] end)
+
+      assert info["privacyPolicy"] == [
+               %{"url" => context.b_url <> "/privacy", "language" => "en"}
+             ]
 
       # B offers the debug callback capability only: any other is refused by B, and nothing is stored
       assert {:error, :unknown_capability} =
@@ -114,6 +126,20 @@ defmodule Bonfire.Fasp.Dance.FaspDanceTest do
 
       assert [] = peer!(peer).capabilities
       assert [] = hd(on_instance(:b, fn -> peers(:provider) end)).capabilities
+    end
+
+    test "A's services page shows B's provider info after \"Manage capabilities\"", context do
+      allowlist_host_on_b!(context)
+      assert {:ok, %Fasp.Peer{state: :registered}} = Client.add_provider(context.b_url, @opts)
+      b_name = on_instance(:b, fn -> Adapter.provider_info()["name"] end)
+
+      account = fake_account!()
+
+      conn(user: fake_admin!(account), account: account)
+      |> visit("/fasp/services/used")
+      |> click_button("[data-role=fasp_load_capabilities]", "Manage capabilities")
+      |> assert_has("[data-role=fasp_provider_info]", text: b_name)
+      |> assert_has("[data-role=fasp_privacy_policy] a[href='#{context.b_url}/privacy']")
     end
 
     test "A is refused when B has not allow-listed A, and B stores nothing", context do

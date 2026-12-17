@@ -95,20 +95,34 @@ defmodule Bonfire.Fasp.Client.LiveHandler do
 
   def handle_event("load_capabilities", %{"local_id" => local_id}, socket) do
     case Bonfire.Fasp.Client.offered_capabilities(local_id, opts(socket)) do
-      {:ok, capabilities} ->
-        {:noreply,
-         assign(socket, offered: Map.put(socket.assigns.offered, local_id, capabilities))}
+      {:ok, capabilities, info} ->
+        {:noreply, assign_offered(socket, local_id, capabilities, info)}
 
       {:error, reason} ->
         {:noreply, assign_flash(socket, :error, Messages.error(reason))}
     end
   end
 
+  # the offered capabilities, and the details of each that has any (a refusal or a capability with no module just shows none)
+  defp assign_offered(socket, local_id, capabilities, info) do
+    details =
+      for %{"id" => id} <- capabilities,
+          {:ok, list} <- [Bonfire.Fasp.Client.capability_details(local_id, id, opts(socket))],
+          into: %{},
+          do: {id, list}
+
+    assign(socket,
+      offered: Map.put(socket.assigns.offered, local_id, capabilities),
+      info: Map.put(socket.assigns[:info] || %{}, local_id, info),
+      details: Map.put(socket.assigns[:details] || %{}, local_id, details)
+    )
+  end
+
   @doc "Lists the capabilities a FASP offers, with their toggles (all off until turned on), as `\"Manage capabilities\"` does. Used right after a registration; a FASP that does not answer just shows no list, and the button still works."
   def show_offered(socket, local_id) do
     case Bonfire.Fasp.Client.offered_capabilities(local_id, opts(socket)) do
-      {:ok, capabilities} ->
-        assign(socket, offered: Map.put(socket.assigns.offered, local_id, capabilities))
+      {:ok, capabilities, info} ->
+        assign_offered(socket, local_id, capabilities, info)
 
       _ ->
         socket

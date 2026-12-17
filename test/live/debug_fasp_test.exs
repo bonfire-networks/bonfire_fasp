@@ -78,7 +78,8 @@ defmodule Bonfire.Fasp.Live.DebugFaspTest do
 
     assert %{"id" => "callback", "version" => "0.1"} in capabilities
 
-    assert {:ok, [%{"id" => "callback"} | _]} = Client.offered_capabilities(peer.local_id, @opts)
+    assert {:ok, [%{"id" => "callback"} | _], %{}} =
+             Client.offered_capabilities(peer.local_id, @opts)
 
     assert {:ok, %Fasp.Peer{capabilities: [%{"id" => "callback"}]}} =
              Client.set_capability(peer.local_id, "callback", "0.1", true, @opts)

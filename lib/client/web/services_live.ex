@@ -29,6 +29,10 @@ defmodule Bonfire.Fasp.Client.Web.ServicesLive do
        scope: :instance,
        # the capabilities each FASP offers, once asked for: `local_id => [%{"id" =>, "version" =>}]`
        offered: %{},
+       # what each offered capability offers, once asked for: `local_id => %{capability id => [{key, [string]}]}`
+       details: %{},
+       # what each FASP says about itself, once asked for: `local_id => %{"name" => _, ...}` (`Bonfire.Fasp.Client.offered_capabilities/2`)
+       info: %{},
        add_result: nil
      )
      |> Bonfire.Fasp.Client.LiveHandler.load()
@@ -71,6 +75,15 @@ defmodule Bonfire.Fasp.Client.Web.ServicesLive do
 
   def body_text(nil), do: "-"
   def body_text(body), do: Jason.encode!(body)
+
+  # the provider's own URLs are linked only when they are web addresses
+  def web_url?(url) when is_binary(url), do: URI.parse(url).scheme in ["http", "https"]
+  def web_url?(_), do: false
+
+  def detail_label(:content_types), do: l("Content types")
+  def detail_label(:representations), do: l("Representations")
+  def detail_label(:content_security_policy_hosts), do: l("Content security policy hosts")
+  def detail_label(key), do: key |> to_string() |> String.replace("_", " ") |> String.capitalize()
 
   def enabled?(peer, %{"id" => id, "version" => version}),
     do: %{"id" => id, "version" => version} in peer.capabilities
