@@ -83,8 +83,8 @@ defmodule Bonfire.Fasp.Client.RmsHookTest do
         Map.merge(
           %{
             "id" => hold.request_id,
-            "activityPubId" => "https://mocked.local/pub/1234",
-            "originalURL" => "https://mocked.local/media/a.png"
+            "activitypubId" => "https://mocked.local/pub/1234",
+            "originalUrl" => "https://mocked.local/media/a.png"
           },
           data_extra
         )
