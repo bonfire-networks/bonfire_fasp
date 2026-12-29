@@ -34,7 +34,7 @@ defmodule Bonfire.Fasp.Peer do
     row
     |> Ecto.Changeset.cast(attrs, @fields, empty_values: [])
     |> Ecto.Changeset.validate_required(@required)
-    |> Ecto.Changeset.unique_constraint(:id, name: :"#{source}_pkey")
+    |> Ecto.Changeset.unique_constraint(:id, name: "#{source}_pkey")
     |> Ecto.Changeset.assoc_constraint(:pointer)
   end
 
